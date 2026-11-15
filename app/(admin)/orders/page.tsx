@@ -105,6 +105,7 @@ export default function OrdersPage() {
 
     // Binaan URL Awam untuk Quotation
     const quoteUrl = `${window.location.origin}/quote/${order.id}`;
+    const paymentQrUrl = `${window.location.origin}/qr-duitnow.png`;
 
     const message = `Assalamualaikum & Salam Sejahtera
     Tuan/Puan *${customerName}*,
@@ -113,6 +114,9 @@ Berikut disediakan pautan rasmi *SEBUT HARGA / QUOTATION* bagi tempahan anda (${
 
 💰 *Anggaran Jumlah: RM ${totalPrice}*
 🔗 *Pautan Dokumen Quotation:* ${quoteUrl}
+
+Jika ingin membuat bayaran deposit, sila buka pautan QR DuitNow di bawah dan masukkan jumlah deposit yang dipersetujui:
+💳 *QR Pembayaran Deposit:* ${paymentQrUrl}
 
 Anda boleh menekan pautan di atas untuk melihat maklumat terperinci serta memuat turun / mencetak dokumen sebut harga dalam bentuk PDF.
 
