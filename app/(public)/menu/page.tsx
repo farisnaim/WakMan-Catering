@@ -21,7 +21,7 @@ export default function MenuPage() {
     [key: number]: number;
   }>({});
 
-  const whatsappNumber = "60103068294";
+  const whatsappNumber = "60199147010";
 
   useEffect(() => {
     fetchPackages();

@@ -122,7 +122,7 @@ Anda boleh menekan pautan di atas untuk melihat maklumat terperinci serta memuat
 
 Terima kasih! 🙏🏼
 
-Sebarang persoalan boleh hubungi kami di talian : 010 306 8294`;
+Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
 
     const encodedMessage = encodeURIComponent(message);
     const whatsappUrl = `https://wa.me/${phone}?text=${encodedMessage}`;

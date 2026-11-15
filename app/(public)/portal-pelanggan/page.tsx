@@ -124,7 +124,7 @@ export default function CustomerPortalPage() {
             <input
               type="text"
               required
-              placeholder="Contoh: 0103068294"
+              placeholder="Contoh: 0199147010"
               value={phoneSearch}
               onChange={(e) => setPhoneSearch(e.target.value)}
               className="w-full px-4 py-3 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-2xl text-xs font-mono font-bold text-white focus:outline-none placeholder:text-slate-600 transition"
