@@ -14,11 +14,78 @@ interface MenuPackage {
   is_active: boolean;
 }
 
+function PackageImagePreview({ src, index }: { src: string; index: number }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+      {failed ? (
+        <div className="flex aspect-video items-center justify-center px-3 text-center text-[10px] text-slate-500">
+          Pratonton gambar {index + 1} tidak dapat dipaparkan. Semak URL ini.
+        </div>
+      ) : (
+        <img
+          src={src}
+          alt={`Pratonton gambar pakej ${index + 1}`}
+          className="aspect-video w-full bg-slate-200 object-contain"
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      )}
+      <p className="truncate border-t border-slate-200 bg-white px-2 py-1.5 text-[10px] text-slate-500">
+        Gambar {index + 1}
+      </p>
+    </div>
+  );
+}
+
+function PendingImagePreview({
+  file,
+  index,
+  onRemove,
+}: {
+  file: File;
+  index: number;
+  onRemove: () => void;
+}) {
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-amber-300 bg-slate-100">
+      {previewUrl && (
+        <img
+          src={previewUrl}
+          alt={`Pratonton ${file.name}`}
+          className="aspect-video w-full bg-slate-200 object-contain"
+        />
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="absolute right-1.5 top-1.5 rounded-full bg-slate-950/80 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-600"
+        aria-label={`Buang ${file.name} daripada senarai muat naik`}
+      >
+        Buang
+      </button>
+      <p className="truncate border-t border-amber-200 bg-white px-2 py-1.5 text-[10px] text-slate-600">
+        Semak: {file.name}
+      </p>
+    </div>
+  );
+}
+
 export default function AdminMenuPage() {
   const [packages, setPackages] = useState<MenuPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
 
   // Form State
@@ -29,6 +96,10 @@ export default function AdminMenuPage() {
   const [itemsText, setItemsText] = useState("");
   const [imagesText, setImagesText] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const imageUrls = imagesText
+    .split("\n")
+    .map((url) => url.trim())
+    .filter(Boolean);
 
   useEffect(() => {
     fetchPackages();
@@ -70,19 +141,27 @@ export default function AdminMenuPage() {
     setItemsText("");
     setImagesText("");
     setIsActive(true);
+    setPendingFiles([]);
   };
 
-  // Fungsi muat naik gambar terus ke bucket Supabase 'gambar-pakej'
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files || files.length === 0) return;
+    if (files?.length) {
+      setPendingFiles((current) => [...current, ...Array.from(files)]);
+    }
+    e.target.value = "";
+  };
+
+  // Muat naik hanya selepas pengguna menyemak pratonton fail yang dipilih.
+  const handleFileUpload = async () => {
+    if (pendingFiles.length === 0) return;
 
     setUploading(true);
     const newUrls: string[] = [];
+    const failedFiles: File[] = [];
 
     try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+      for (const file of pendingFiles) {
         const fileExt = file.name.split(".").pop();
         const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
         const filePath = `pakej/${fileName}`;
@@ -94,7 +173,7 @@ export default function AdminMenuPage() {
 
         if (uploadError) {
           console.error("Ralat muat naik gambar:", uploadError);
-          alert(`Gagal muat naik gambar ${file.name}`);
+          failedFiles.push(file);
           continue;
         }
 
@@ -116,13 +195,15 @@ export default function AdminMenuPage() {
         const combined = [...currentUrls, ...newUrls].join("\n");
         setImagesText(combined);
       }
+      setPendingFiles(failedFiles);
+      if (failedFiles.length > 0) {
+        alert(`Gagal memuat naik ${failedFiles.length} gambar. Fail tersebut kekal untuk dicuba semula.`);
+      }
     } catch (err) {
       console.error("Ralat pemprosesan muat naik:", err);
       alert("Berlaku ralat semasa muat naik gambar.");
     } finally {
       setUploading(false);
-      // Reset input fail supaya fail yang sama boleh dipilih semula jika perlu
-      e.target.value = "";
     }
   };
 
@@ -347,21 +428,49 @@ export default function AdminMenuPage() {
               {/* Input Fail / Muat Naik Direktori */}
               <div className="flex items-center gap-2">
                 <label className="flex-1 cursor-pointer flex items-center justify-center px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold transition text-xs">
-                  <span>
-                    {uploading
-                      ? "Sedia Memuat Naik..."
-                      : "📁 Pilih Gambar dari Peranti"}
-                  </span>
+                  <span>📁 Pilih Gambar dari Peranti</span>
                   <input
                     type="file"
                     accept="image/*"
                     multiple
                     disabled={uploading}
-                    onChange={handleFileUpload}
+                    onChange={handleFileSelection}
                     className="hidden"
                   />
                 </label>
               </div>
+
+              {pendingFiles.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold text-amber-700">
+                    Semak pilihan ({pendingFiles.length}) sebelum muat naik
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {pendingFiles.map((file, index) => (
+                      <PendingImagePreview
+                        key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
+                        file={file}
+                        index={index}
+                        onRemove={() =>
+                          setPendingFiles((current) =>
+                            current.filter((_, fileIndex) => fileIndex !== index),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleFileUpload}
+                    disabled={uploading}
+                    className="w-full rounded-xl bg-amber-500 px-3 py-2 font-bold text-white transition hover:bg-amber-600 disabled:bg-amber-300"
+                  >
+                    {uploading
+                      ? "Sedang memuat naik..."
+                      : `Muat Naik ${pendingFiles.length} Gambar`}
+                  </button>
+                </div>
+              )}
 
               {uploading && (
                 <p className="text-[11px] text-amber-600 font-semibold animate-pulse">
@@ -372,14 +481,31 @@ export default function AdminMenuPage() {
               {/* Textarea Simpan URL */}
               <textarea
                 rows={3}
-                placeholder="URL gambar yang dimuat naik akan muncul di sini automatik..."
+                placeholder="URL gambar yang dimuat naik akan muncul di sini automatik... (1 URL setiap baris)"
                 value={imagesText}
                 onChange={(e) => setImagesText(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none font-mono text-[11px] transition"
               />
+              {imageUrls.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold text-slate-600">
+                    Pratonton Gambar ({imageUrls.length})
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {imageUrls.map((url, index) => (
+                      <PackageImagePreview
+                        key={`${url}-${index}`}
+                        src={url}
+                        index={index}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="text-[10px] text-slate-400">
-                Anda boleh memuat naik beberapa gambar serentak atau memasukkan
-                URL manual (1 URL setiap baris).
+                Semak gambar pilihan dan tekan Muat Naik sebelum simpan pakej.
+                Untuk URL manual, masukkan 1 URL setiap baris dan semak
+                pratontonnya di atas.
               </p>
             </div>
 
@@ -401,14 +527,16 @@ export default function AdminMenuPage() {
 
             <button
               type="submit"
-              disabled={saving || uploading}
+              disabled={saving || uploading || pendingFiles.length > 0}
               className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white font-bold rounded-xl shadow-xs transition cursor-pointer"
             >
-              {saving
-                ? "Menyimpan..."
-                : editingId
-                  ? "Kemaskini Pakej"
-                  : "Simpan Pakej"}
+              {pendingFiles.length > 0
+                ? "Muat Naik Gambar Dahulu"
+                : saving
+                  ? "Menyimpan..."
+                  : editingId
+                    ? "Kemaskini Pakej"
+                    : "Simpan Pakej"}
             </button>
           </form>
         </div>
