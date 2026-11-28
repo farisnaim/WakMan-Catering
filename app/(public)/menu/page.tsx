@@ -20,12 +20,32 @@ export default function MenuPage() {
   const [activeImageIndexes, setActiveImageIndexes] = useState<{
     [key: number]: number;
   }>({});
+  const [selectedImage, setSelectedImage] = useState<{
+    src: string;
+    alt: string;
+  } | null>(null);
 
   const whatsappNumber = "60199147010";
 
   useEffect(() => {
     fetchPackages();
   }, []);
+
+  useEffect(() => {
+    if (!selectedImage) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedImage(null);
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [selectedImage]);
 
   const fetchPackages = async () => {
     try {
@@ -118,15 +138,27 @@ export default function MenuPage() {
                 <div>
                   {/* CAROUSEL GAMBAR */}
                   <div className="relative aspect-video bg-slate-950 overflow-hidden group">
-                    <img
-                      src={images[currentImgIndex]}
-                      alt={pkg.name}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800";
-                      }}
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedImage({
+                          src: images[currentImgIndex],
+                          alt: pkg.name,
+                        })
+                      }
+                      className="block w-full h-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                      aria-label={`Lihat gambar ${pkg.name} dalam paparan penuh`}
+                    >
+                      <img
+                        src={images[currentImgIndex]}
+                        alt={pkg.name}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800";
+                        }}
+                      />
+                    </button>
 
                     {images.length > 1 && (
                       <>
@@ -225,6 +257,33 @@ export default function MenuPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {selectedImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Paparan penuh gambar ${selectedImage.alt}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedImage(null);
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedImage(null)}
+            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-3xl text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+            aria-label="Tutup paparan gambar"
+            autoFocus
+          >
+            ×
+          </button>
+          <img
+            src={selectedImage.src}
+            alt={selectedImage.alt}
+            className="max-h-[90vh] max-w-full rounded-lg object-contain shadow-2xl"
+          />
         </div>
       )}
     </div>
