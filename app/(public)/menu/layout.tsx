@@ -1,10 +1,10 @@
 export const metadata = {
   alternates: { canonical: "/menu" },
-  title: "Pakej dan harga",
+  title: "Pakej dan harga katering Kuala Langat",
   description:
-    "Bandingkan menu, kira harga mengikut bilangan tetamu dan minta sebut harga.",
+    "Bandingkan menu Wak Man Catering untuk majlis di Banting dan seluruh Kuala Langat. Kira anggaran harga mengikut bilangan tetamu dan minta sebut harga.",
   openGraph: {
-    title: "Pakej dan harga · Wak Man Catering",
+    title: "Pakej dan harga katering Kuala Langat · Wak Man Catering",
     description:
       "Bandingkan menu, kira harga mengikut bilangan tetamu dan minta sebut harga.",
     images: ["/icon.png"],

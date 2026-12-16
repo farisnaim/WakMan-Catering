@@ -1,7 +1,61 @@
 import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-export const metadata = { alternates: { canonical: "/" } };
+import { siteOrigin } from "@/lib/site";
+
+const title = "Wak Man Catering | Katering Kenduri di Banting & Kuala Langat";
+const description =
+  "Tempah katering untuk kenduri, perkahwinan dan majlis korporat di Banting dan seluruh Kuala Langat, Selangor. Bandingkan pakej dan kira anggaran harga mengikut bilangan tetamu.";
+
+export const metadata = {
+  verification: { google: "XRq-sWyxO7YgtKJozgNHQYwwIT1f03rCm1eQuJHdxP4" },
+  title: { absolute: title },
+  description,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title,
+    description,
+    url: "/",
+    type: "website",
+    locale: "ms_MY",
+    siteName: "Wak Man Catering",
+    images: ["/icon.png"],
+  },
+};
+
+const business = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": siteOrigin + "/#business",
+      name: "Wak Man Catering",
+      alternateName: "Wakman Catering",
+      url: siteOrigin + "/",
+      logo: siteOrigin + "/icon.png",
+      telephone: "+60199147010",
+      email: "wakmancatering@gmail.com",
+    },
+    {
+      "@type": "Service",
+      serviceType: "Katering kenduri, perkahwinan dan majlis korporat",
+      provider: { "@id": siteOrigin + "/#business" },
+      areaServed: {
+        "@type": "AdministrativeArea",
+        name: "Kuala Langat, Selangor, Malaysia",
+      },
+      url: siteOrigin + "/menu",
+    },
+    {
+      "@type": "WebSite",
+      name: "Wak Man Catering",
+      alternateName: "Wakman Catering",
+      url: siteOrigin + "/",
+      inLanguage: "ms-MY",
+      publisher: { "@id": siteOrigin + "/#business" },
+    },
+  ],
+};
 export const dynamic = "force-dynamic";
 export default async function Home() {
   const [menu, reviews] = await Promise.all([
@@ -24,16 +78,25 @@ export default async function Home() {
     review = reviews.data?.[0];
   return (
     <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-7 sm:pt-14 space-y-14">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(business).replace(/</g, "\\u003c"),
+        }}
+      />
       <section className="grid md:grid-cols-2 items-center gap-7 md:gap-12">
         <div className="space-y-5">
           <p className="text-amber-400 text-xs font-bold uppercase tracking-[.18em]">
             Kenduri · Perkahwinan · Korporat
           </p>
           <h1 className="text-4xl sm:text-5xl xl:text-6xl leading-[1.08] tracking-tight font-black">
-            Hidangan istimewa{" "}
-            <span className="text-amber-400">untuk majlis anda.</span>
+            Katering majlis di{" "}
+            <span className="text-amber-400">Kuala Langat.</span>
           </h1>
           <p className="text-slate-300">
+            Wak Man Catering menyediakan hidangan untuk kenduri, perkahwinan dan
+            majlis korporat di Banting dan seluruh daerah Kuala Langat,
+            Selangor.{" "}
             {first
               ? "Bermula RM" +
                 Number(first.price_per_pax).toFixed(2) +
