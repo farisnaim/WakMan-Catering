@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@media print {
+  html:has(main[data-document]),
+  body:has(main[data-document]) {
+    background: white !important;
+    color-scheme: light;
+  }
+}
+
 :root {
   --background: #d4effaec;
   --foreground: #171717;

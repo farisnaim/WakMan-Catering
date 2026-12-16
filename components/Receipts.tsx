@@ -1,31 +1,76 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { rm } from "@/lib/business.mjs";
-export default function Receipts({ invoice }: { invoice: string }) {
-  const [rows, set] = useState<
-    { created_at: string; amount: number; reference: string; method: string }[]
-  >([]);
+import DocumentView, {
+  type DocumentData,
+  type Transaction,
+} from "./DocumentView";
+
+export default function Receipts({
+  invoice,
+  doc,
+}: {
+  invoice: string;
+  doc: DocumentData;
+}) {
+  const [rows, set] = useState<Transaction[]>([]),
+    [receipt, show] = useState(false),
+    [error, fail] = useState(false);
   useEffect(() => {
     let current = true;
-    void supabase.rpc("wm_receipts", { k: invoice }).then(({ data }) => {
-      if (current) set(data ?? []);
+    void supabase.rpc("wm_receipts", { k: invoice }).then(({ data, error }) => {
+      if (!current) return;
+      fail(!!error);
+      set(
+        (data ?? []).map(
+          (r: {
+            created_at: string;
+            amount: number;
+            method: string;
+            reference: string;
+          }) => ({
+            time: r.created_at,
+            sen: r.amount,
+            method: r.method,
+            reference: r.reference,
+          }),
+        ),
+      );
     });
     return () => {
       current = false;
     };
   }, [invoice]);
-  return rows.length ? (
-    <section className="text-sm space-y-2 break-words">
-      <h2 className="font-bold">Resit transaksi disahkan</h2>
-      {rows.map((r) => (
-        <p key={r.reference}>
-          {new Date(r.created_at).toLocaleDateString("ms-MY", {
-            timeZone: "Asia/Kuala_Lumpur",
-          })}{" "}
-          · {r.reference} · {r.method} · {rm(r.amount)}
-        </p>
-      ))}
-    </section>
-  ) : null;
+  const display = receipt && rows.length > 0;
+  return (
+    <DocumentView
+      doc={
+        display
+          ? {
+              kind: "receipt",
+              number: doc.number,
+              name: doc.name,
+              phone: doc.phone,
+              address: doc.address,
+              event: doc.event,
+              time: doc.time,
+              venue: doc.venue,
+              po: doc.po,
+              transactions: rows,
+            }
+          : doc
+      }
+      action={
+        error ? (
+          <span role="status">Resit tidak dapat dimuatkan</span>
+        ) : rows.length > 0 ? (
+          <button onClick={() => show(!receipt)}>
+            {display
+              ? "Kembali ke invois"
+              : "Lihat resit (" + rows.length + ")"}
+          </button>
+        ) : null
+      }
+    />
+  );
 }
