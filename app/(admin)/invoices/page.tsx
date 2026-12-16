@@ -1,4 +1,5 @@
 "use client";
+import EditInvoice from "@/components/admin/EditInvoice";
 import { siteOrigin } from "@/lib/site";
 
 import { useAccess } from "@/components/admin/Access";
@@ -15,6 +16,9 @@ interface Customer {
 }
 
 interface InvoiceData {
+  serving_type: string | null;
+  delivery_fee: number | null;
+  deposit_paid: number | null;
   id: number;
   slug?: string;
   order_id: number | null;
@@ -32,6 +36,7 @@ interface InvoiceData {
 
 export default function InvoicesPage() {
   const { can } = useAccess();
+  const [editing, setEditing] = useState<InvoiceData | null>(null);
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState<string>("");
@@ -329,6 +334,17 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                             👁️ Lihat
                           </Link>
 
+                          {can("invoices.edit") &&
+                            ["paid", "partial", "unpaid"].includes(
+                              inv.status,
+                            ) && (
+                              <button
+                                onClick={() => setEditing(inv)}
+                                className="rounded-lg bg-blue-700 px-3 py-1.5 font-bold text-xs text-white hover:bg-blue-800"
+                              >
+                                Edit invois
+                              </button>
+                            )}
                           <ShareDocument
                             kind="invoice"
                             id={String(inv.id)}
@@ -363,6 +379,16 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
       )}
 
       {/* Modal Kemaskini Status */}
+      {editing && (
+        <EditInvoice
+          invoice={editing}
+          close={() => setEditing(null)}
+          saved={() => {
+            setEditing(null);
+            void fetchInvoices();
+          }}
+        />
+      )}
       {isStatusModalOpen && selectedInvoice && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-white max-h-[90dvh] overflow-auto rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-slate-100">

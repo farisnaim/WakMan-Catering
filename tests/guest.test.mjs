@@ -12,6 +12,7 @@ test("guest documents and verified email accounts stay separate", async (t) => {
   create table auth.sessions(id uuid,user_id uuid);
   alter table orders add column deposit_paid numeric; alter table testimonials add column id int;`);
   await db.exec(readFileSync("supabase/wm_staff.sql", "utf8"));
+  await db.exec(readFileSync("supabase/wm_invoice_edit.sql", "utf8"));
   await db.exec(`insert into customers(customer_name,portal_email) values('Guest',null),('Email','client@example.test');
  insert into orders(customer_id,quotation_data) values(1,'{"items":[{"item_name":"Rice","qty":2,"unit_price":10,"private":"hidden"}],"total_price":25,"delivery_fee":5,"serving_type":"Bufet"}');
  update invoices set serving_type='Pek',invoice_number='INV-TEST',items_data='[{"description":"Rice","qty":2,"unit_price":10}]' where id=1;`);
@@ -41,6 +42,36 @@ test("guest documents and verified email accounts stay separate", async (t) => {
   assert.equal((await open(receipt)).transactions[0].sen, 500);
   assert.equal((await open(receipt)).balance, undefined);
   await operator();
+  const snapshot = () =>
+    run(
+      "select jsonb_build_object('serving_type',serving_type,'delivery_fee',delivery_fee,'total_amount',total_amount,'deposit_paid',deposit_paid,'balance_due',balance_due,'status',status) v from invoices where id=1",
+    );
+  const change = (before, fee, confirm = false) =>
+    run("select wm_edit_invoice('1','Bufet',$1,$2,$3) v", [
+      fee,
+      JSON.stringify(before),
+      confirm,
+    ]);
+  const old = await snapshot();
+  await db.exec("set role anon");
+  await assert.rejects(change(old, 12));
+  await operator();
+  await change(old, 12);
+  await assert.rejects(change(old, 15));
+  await change(await snapshot(), 15);
+  assert.equal((await open(invoice)).total, 660);
+  assert.equal((await open(invoice)).balance, 555);
+  assert.equal((await open(invoice)).servingType, "Bufet");
+  assert.equal((await open(receipt)).transactions.length, 1);
+  await db.exec(
+    "reset role;delete from wm_payments where invoice_key='1'; update invoices set status='paid',balance_due=0 where id=1",
+  );
+  await operator();
+  const legacy = await snapshot();
+  await assert.rejects(change(legacy, 20));
+  await change(legacy, 20, true);
+  assert.equal((await snapshot()).balance_due, 5);
+  await assert.rejects(change(await snapshot(), 10));
   await issue("invoice");
   assert.equal(await open(invoice), null);
   await run("select wm_share('receipt','1',true)");
