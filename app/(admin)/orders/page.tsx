@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "@/components/admin/Access";
 import ShareDocument from "@/components/admin/ShareDocument";
 
 import { useEffect, useState } from "react";
@@ -37,6 +38,7 @@ interface Order {
 }
 
 export default function OrdersPage() {
+  const { can } = useAccess();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -188,12 +190,14 @@ Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
             Urus tempahan pelanggan dan bina sebut harga.
           </p>
         </div>
-        <Link
-          href="/orders/new"
-          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
-        >
-          + Tempahan Baharu
-        </Link>
+        {can("orders.create") && (
+          <Link
+            href="/orders/new"
+            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+          >
+            + Tempahan Baharu
+          </Link>
+        )}
       </div>
 
       {loading ? (
@@ -319,6 +323,7 @@ Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
 
                   {/* Butang Batalkan Tempahan */}
                   <button
+                    disabled={!can("orders.edit")}
                     onClick={() => handleCancelOrder(order)}
                     title="Batalkan Tempahan"
                     className="py-1.5 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer"

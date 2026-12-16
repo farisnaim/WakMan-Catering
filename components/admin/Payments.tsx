@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { useAccess } from "./Access";
 import { rm } from "@/lib/business.mjs";
 export default function Payments({
   invoice,
@@ -9,6 +10,7 @@ export default function Payments({
   invoice: string;
   refresh: () => void;
 }) {
+  const { can } = useAccess();
   const [rows, setRows] = useState<
       {
         reference: string;
@@ -31,6 +33,7 @@ export default function Payments({
         else setRows(data);
       });
   }, [invoice]);
+  if (!can("payments.view")) return null;
   return (
     <form
       className="space-y-3 text-sm"
@@ -57,60 +60,67 @@ export default function Payments({
           {r.method} · {rm(r.amount)}
         </p>
       ))}
-      <p>
-        Deposit terdahulu sudah termasuk dalam baki invois. Rekod transaksi
-        baharu sahaja.
-      </p>
-      <label>
-        <input
-          type="checkbox"
-          checked={refund}
-          onChange={(e) => setRefund(e.target.checked)}
-        />{" "}
-        Bayaran balik
-      </label>
-      {refund && (
-        <label className="block">
-          Bayaran asal
-          <select name="original" className="wm-field" required>
-            {rows
-              .filter((r) => r.amount > 0)
-              .map((r) => (
-                <option key={r.reference}>{r.reference}</option>
-              ))}
-          </select>
-        </label>
+      {can("payments.create") && (
+        <>
+          <p>
+            Deposit terdahulu sudah termasuk dalam baki invois. Rekod transaksi
+            baharu sahaja.
+          </p>
+          {can("finance.refund") && (
+            <label>
+              <input
+                type="checkbox"
+                checked={refund}
+                onChange={(e) => setRefund(e.target.checked)}
+              />{" "}
+              Bayaran balik
+            </label>
+          )}
+          {refund && (
+            <label className="block">
+              Bayaran asal
+              <select name="original" className="wm-field" required>
+                {rows
+                  .filter((r) => r.amount > 0)
+                  .map((r) => (
+                    <option key={r.reference}>{r.reference}</option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label className="block">
+            Rujukan unik
+            <input className="wm-field" name="ref" required maxLength={100} />
+          </label>
+          <label className="block">
+            Amaun (RM)
+            <input
+              className="wm-field"
+              name="amount"
+              type="number"
+              min=".01"
+              step=".01"
+              required
+            />
+          </label>
+          <label className="block">
+            Kaedah
+            <select className="wm-field" name="method">
+              <option>DuitNow</option>
+              <option>Tunai</option>
+              <option>Bank</option>
+            </select>
+          </label>
+          <label className="block">
+            <input type="checkbox" required /> Saya telah mengesahkan transaksi
+            ini.
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={busy} className="wm-action">
+            Simpan transaksi
+          </button>
+        </>
       )}
-      <label className="block">
-        Rujukan unik
-        <input className="wm-field" name="ref" required maxLength={100} />
-      </label>
-      <label className="block">
-        Amaun (RM)
-        <input
-          className="wm-field"
-          name="amount"
-          type="number"
-          min=".01"
-          step=".01"
-          required
-        />
-      </label>
-      <label className="block">
-        Kaedah
-        <select className="wm-field" name="method">
-          <option>DuitNow</option>
-          <option>Tunai</option>
-          <option>Bank</option>
-        </select>
-      </label>
-      <label className="block">
-        <input type="checkbox" required /> Saya telah mengesahkan transaksi ini.
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="wm-action">
-        Simpan transaksi
-      </button>
     </form>
   );
 }

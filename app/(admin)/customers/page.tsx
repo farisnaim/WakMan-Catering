@@ -1,4 +1,5 @@
 "use client";
+import { archiveRow, useAccess } from "@/components/admin/Access";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -15,6 +16,7 @@ interface Customer {
 }
 
 export default function CustomersPage() {
+  const { can } = useAccess();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -135,30 +137,15 @@ export default function CustomersPage() {
     }
   };
 
-  // 3. Padam Pelanggan
+  // 3. Arkib Pelanggan
   const handleDeleteCustomer = async (c: Customer) => {
-    const confirmed = window.confirm(
-      `Adakah anda pasti mahu memadam pelanggan "${c.customer_name}"? Tindakan ini tidak boleh dibatalkan.`,
-    );
-
-    if (!confirmed) return;
-
     try {
-      const { error } = await supabase
-        .from("customers")
-        .delete()
-        .eq("id", c.id);
-
-      if (error) {
-        alert("Gagal memadam pelanggan: " + error.message);
-        return;
-      }
-
+      if (!(await archiveRow("customers", c.id))) return;
       setCustomers((prev) => prev.filter((item) => item.id !== c.id));
-      alert("Pelanggan berjaya dipadamkan.");
+      alert("Pelanggan berjaya diarkibkan.");
     } catch (caught) {
       const err = caught instanceof Error ? caught : new Error("Ralat sistem");
-      alert("Ralat memadam pelanggan: " + (err.message || err));
+      alert("Ralat mengarkib pelanggan: " + (err.message || err));
     }
   };
 
@@ -188,12 +175,14 @@ export default function CustomersPage() {
           </p>
         </div>
 
-        <Link
-          href="/customers/new"
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
-        >
-          + Tambah Pelanggan
-        </Link>
+        {can("customers.create") && (
+          <Link
+            href="/customers/new"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
+          >
+            + Tambah Pelanggan
+          </Link>
+        )}
       </div>
 
       {/* Carian */}
@@ -260,7 +249,7 @@ export default function CustomersPage() {
                       {new Date(c.created_at).toLocaleDateString("ms-MY")}
                     </td>
 
-                    {/* Tindakan: Butiran, Sunting & Padam */}
+                    {/* Tindakan: Butiran, Sunting & Arkib */}
                     <td className="p-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <Link
@@ -271,6 +260,7 @@ export default function CustomersPage() {
                           👁️ Butiran
                         </Link>
                         <button
+                          disabled={!can("customers.edit")}
                           onClick={() => handleOpenEditModal(c)}
                           className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 rounded-lg transition cursor-pointer"
                           title="Sunting Pelanggan"
@@ -278,11 +268,12 @@ export default function CustomersPage() {
                           ✏️ Edit
                         </button>
                         <button
+                          disabled={!can("customers.archive")}
                           onClick={() => handleDeleteCustomer(c)}
                           className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] border border-rose-200 rounded-lg transition cursor-pointer"
-                          title="Padam Pelanggan"
+                          title="Arkib Pelanggan"
                         >
-                          🗑️ Padam
+                          🗑️ Arkib
                         </button>
                       </div>
                     </td>

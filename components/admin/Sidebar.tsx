@@ -1,5 +1,6 @@
 "use client";
 
+import { sections, useAccess } from "./Access";
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -19,6 +20,7 @@ interface NavGroup {
 }
 
 export default function AdminSidebar() {
+  const { allowed } = useAccess();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -96,6 +98,26 @@ export default function AdminSidebar() {
         { label: "Invois & Resit", href: "/invoices", icon: "🧾" },
         { label: "Bina Invois", href: "/invoices/new", icon: "📝" },
       ],
+    },
+    {
+      groupName: "Kandungan",
+      items: [
+        { label: "Menu & pakej", href: "/dashboard/menus", icon: "🍽️" },
+        { label: "Testimoni", href: "/dashboard/testimonials", icon: "⭐" },
+        {
+          label: "Tetapan pramusaji",
+          href: "/dashboard/tetapan-pramusaji",
+          icon: "📋",
+        },
+      ],
+    },
+    {
+      groupName: "Tetapan sistem",
+      items: Object.entries(sections).map(([k, label]) => ({
+        label,
+        href: "/dashboard/" + k,
+        icon: "◇",
+      })),
     },
   ];
 
@@ -193,41 +215,45 @@ export default function AdminSidebar() {
 
             {/* Menu Navigasi */}
             <div className="space-y-6">
-              {NAVIGATION_GROUPS.map((group, idx) => (
+              {NAVIGATION_GROUPS.filter((g) =>
+                g.items.some((i) => allowed(i.href)),
+              ).map((group, idx) => (
                 <div key={idx}>
                   <p className="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2 px-2">
                     {group.groupName}
                   </p>
                   <nav className="flex flex-col gap-1">
-                    {group.items.map((item) => {
-                      const isActive = pathname === item.href;
+                    {group.items
+                      .filter((i) => allowed(i.href))
+                      .map((item) => {
+                        const isActive = pathname === item.href;
 
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          aria-current={isActive ? "page" : undefined}
-                          onClick={() => setIsOpen(false)}
-                          className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
-                            isActive
-                              ? "bg-amber-400 text-slate-950 border border-amber-300 shadow-xs font-bold"
-                              : "text-slate-200 hover:bg-slate-800 hover:text-white"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 whitespace-nowrap">
-                            <span className="text-base">{item.icon}</span>
-                            <span>{item.label}</span>
-                          </div>
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={isActive ? "page" : undefined}
+                            onClick={() => setIsOpen(false)}
+                            className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                              isActive
+                                ? "bg-amber-400 text-slate-950 border border-amber-300 shadow-xs font-bold"
+                                : "text-slate-200 hover:bg-slate-800 hover:text-white"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 whitespace-nowrap">
+                              <span className="text-base">{item.icon}</span>
+                              <span>{item.label}</span>
+                            </div>
 
-                          {/* Lencana Angka Notifikasi jika ada */}
-                          {item.badge !== undefined && item.badge > 0 && (
-                            <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                              {item.badge > 99 ? "99+" : item.badge}
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
+                            {/* Lencana Angka Notifikasi jika ada */}
+                            {item.badge !== undefined && item.badge > 0 && (
+                              <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                                {item.badge > 99 ? "99+" : item.badge}
+                              </span>
+                            )}
+                          </Link>
+                        );
+                      })}
                   </nav>
                 </div>
               ))}

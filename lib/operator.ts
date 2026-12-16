@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-export async function operator(request: Request) {
+export async function operator(request: Request, permission: string) {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return null;
   const client = createClient(
@@ -13,7 +13,7 @@ export async function operator(request: Request) {
   const {
     data: { user },
   } = await client.auth.getUser(authorization.slice(7));
-  return user && ["owner", "admin"].includes(user.app_metadata.wm_role)
-    ? client
-    : null;
+  if (!user) return null;
+  const { data } = await client.rpc("wm_can", { permission });
+  return data === true ? client : null;
 }

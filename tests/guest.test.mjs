@@ -7,6 +7,10 @@ test("guest documents and verified email accounts stay separate", async (t) => {
   t.after(() => db.close());
   await db.exec(readFileSync("tests/schema.sql", "utf8"));
   await db.exec(readFileSync("supabase/wm_upgrade.sql", "utf8"));
+  await db.exec(`alter table auth.users add column encrypted_password text,add column last_sign_in_at timestamptz;
+  create table auth.sessions(id uuid,user_id uuid);
+  alter table orders add column deposit_paid numeric; alter table testimonials add column id int;`);
+  await db.exec(readFileSync("supabase/wm_staff.sql", "utf8"));
   await db.exec(`insert into customers(customer_name,portal_email) values('Guest',null),('Email','client@example.test');
  insert into orders(customer_id,quotation_data) values(1,'{"items":[{"item_name":"Rice","qty":2,"unit_price":10,"private":"hidden"}],"total_price":20}');
  update invoices set invoice_number='INV-TEST',items_data='[{"description":"Rice","qty":2,"unit_price":10}]' where id=1;`);

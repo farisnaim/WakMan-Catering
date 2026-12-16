@@ -1,8 +1,10 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useAccess } from "./Access";
 import { todayMY, rm } from "@/lib/business.mjs";
 import { supabase } from "@/lib/supabase";
 type Report = {
+  profit: number;
   completed: number;
   sales: number;
   ledger: number;
@@ -12,6 +14,7 @@ type Report = {
   converted: number;
 };
 export default function Monthly() {
+  const { can } = useAccess();
   const [month, setMonth] = useState(todayMY().slice(0, 7)),
     [data, set] = useState<Report>(),
     [failed, setFailed] = useState(false);
@@ -51,23 +54,42 @@ export default function Monthly() {
             {[
               ["Hasil majlis selesai", data.sales],
               ["Kos disahkan", data.cost],
-              ["Sumbangan sebelum overhed", data.sales - data.cost],
+              ["Sumbangan sebelum overhed", data.profit],
               ["Transaksi bersih dalam lejar", data.ledger],
-            ].map(([label, val]) => (
-              <article
-                key={label}
-                className="bg-white p-4 border border-slate-200 rounded-2xl"
-              >
-                <p className="text-sm">{label}</p>
-                <strong className="text-xl">{rm(val)}</strong>
-              </article>
-            ))}
+            ]
+              .filter(([, v]) => v != null)
+              .map(([label, val]) => (
+                <article
+                  key={label}
+                  className="bg-white p-4 border border-slate-200 rounded-2xl"
+                >
+                  <p className="text-sm">{label}</p>
+                  <strong className="text-xl">{rm(val)}</strong>
+                </article>
+              ))}
           </div>
           <p className="text-sm">
             {data.completed} majlis selesai · {data.converted} daripada{" "}
-            {data.requests} pertanyaan ditukar kepada tempahan · Baki semua
-            invois aktif {rm(data.outstanding)}
+            {data.requests} pertanyaan ditukar kepada tempahan{" "}
+            {data.outstanding != null &&
+              " · Baki invois aktif " + rm(data.outstanding)}
           </p>
+          {can("finance.export") && (
+            <a
+              download={"laporan-" + month + ".csv"}
+              className="wm-action"
+              href={
+                "data:text/csv;charset=utf-8," +
+                encodeURIComponent(
+                  Object.entries(data)
+                    .map(([k, v]) => k + "," + v)
+                    .join("\n"),
+                )
+              }
+            >
+              Eksport CSV (sen)
+            </a>
+          )}
           <p className="text-xs">
             Hasil mengikut tarikh majlis. Lejar mengikut tarikh transaksi, tanpa
             deposit asal. Sumbangan bergantung pada kelengkapan kos.

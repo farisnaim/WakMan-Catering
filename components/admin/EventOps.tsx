@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "./Access";
 import Logistics from "./Logistics";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -28,6 +29,7 @@ export default function EventOps({
   sales: number;
   onReserved: () => void;
 }) {
+  const { can } = useAccess();
   const [rows, setRows] = useState<Entry[]>([]),
     [change, setChange] = useState(0),
     [busy, setBusy] = useState(false),
@@ -144,26 +146,30 @@ export default function EventOps({
           refresh={() => setChange((n) => n + 1)}
         />
       )}
-      <div className="grid sm:grid-cols-3 gap-3 bg-slate-950 text-white rounded-xl p-4">
-        <p>
-          Kos dirancang
-          <br />
-          {rm(cost)}
-        </p>
-        <p>
-          Kos selesai
-          <br />
-          {rm(actual)}
-        </p>
-        <p>
-          Anggaran sumbangan
-          <br />
-          {rm(revenue - cost)}{" "}
-          {revenue > 0
-            ? "(" + (((revenue - cost) * 100) / revenue).toFixed(1) + "%)"
-            : ""}
-        </p>
-      </div>
+      {can("finance.cost") && (
+        <div className="grid sm:grid-cols-3 gap-3 bg-slate-950 text-white rounded-xl p-4">
+          <p>
+            Kos dirancang
+            <br />
+            {rm(cost)}
+          </p>
+          <p>
+            Kos selesai
+            <br />
+            {rm(actual)}
+          </p>
+          {can("finance.profit") && (
+            <p>
+              Anggaran sumbangan
+              <br />
+              {rm(revenue - cost)}{" "}
+              {revenue > 0
+                ? "(" + (((revenue - cost) * 100) / revenue).toFixed(1) + "%)"
+                : ""}
+            </p>
+          )}
+        </div>
+      )}
       <p>
         Sebelum overhed. Tandakan selesai hanya selepas kos disahkan. Masukkan
         amaun sekali sahaja.

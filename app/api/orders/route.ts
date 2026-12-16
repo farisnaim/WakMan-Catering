@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { operator } from "@/lib/operator";
-import { sendTelegramGroupMessage } from "@/lib/telegram";
 
 export async function POST(request: Request) {
-  const supabase = await operator(request);
+  const supabase = await operator(request, "orders.create");
   if (!supabase)
     return NextResponse.json({ error: "Sila log masuk" }, { status: 401 });
   try {
@@ -79,22 +78,7 @@ export async function POST(request: Request) {
 
     if (orderErr) throw orderErr;
 
-    // 3. Panggil Helper Telegram untuk Menghantar Notifikasi Real-Time
-    const appBaseUrl =
-      process.env.NEXT_PUBLIC_APP_URL || "https://wakmancatering.vercel.app";
-
-    const telegramMsg =
-      `📦 <b>TEMPAHAN BAHARU MASUK!</b>\n\n` +
-      `👤 <b>Pelanggan:</b> ${customerName.trim()}\n` +
-      `📞 <b>No. Tel:</b> <code>${customerPhone.trim()}</code>\n` +
-      `📅 <b>Tarikh Majlis:</b> <code>${eventDate || "Belum Ditetapkan"}</code>\n` +
-      `📝 <b>Perincian:</b>\n${orderDetails?.trim() || "Tiada nota"}`;
-
-    const buttons = [
-      [{ text: "🔎 Lihat Senarai Tempahan", url: `${appBaseUrl}/orders` }],
-    ];
-
-    await sendTelegramGroupMessage(telegramMsg, buttons);
+    // Booking notifications are dispatched by the database according to owner preferences.
 
     return NextResponse.json({
       success: true,

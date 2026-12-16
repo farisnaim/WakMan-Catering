@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "@/components/admin/Access";
 import EventOps from "@/components/admin/EventOps";
 
 import { useEffectEvent, useEffect, useState, use } from "react";
@@ -18,6 +19,7 @@ export default function OrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { can } = useAccess();
   const resolvedParams = use(params);
   const [expiry, setExpiry] = useState("");
   const orderId = resolvedParams.id;
@@ -304,7 +306,11 @@ export default function OrderDetailPage({
           </Link>
           <button
             onClick={handleSaveQuotation}
-            disabled={saving}
+            disabled={
+              saving ||
+              !can("orders.edit") ||
+              (!can("quotes.edit") && !can("quotes.create"))
+            }
             className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
           >
             {saving ? "Sedang Menyimpan..." : "Simpan Quotation & Order"}

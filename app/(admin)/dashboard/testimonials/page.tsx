@@ -1,4 +1,5 @@
 "use client";
+import { archiveRow, useAccess } from "@/components/admin/Access";
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +16,7 @@ interface Testimonial {
 }
 
 export default function AdminTestimoniPage() {
+  const { can } = useAccess();
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -50,18 +52,13 @@ export default function AdminTestimoniPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Adakah anda pasti mahu memadam ulasan ini?")) return;
-
     try {
-      const { error } = await supabase
-        .from("testimonials")
-        .delete()
-        .eq("id", id);
-      if (error) throw error;
+      if (!(await archiveRow("testimonials", id))) return;
+
       void Promise.resolve().then(fetchTestimonials);
     } catch (err) {
-      console.error("Ralat memadam testimoni:", err);
-      alert("Gagal memadam ulasan.");
+      console.error("Ralat mengarkib testimoni:", err);
+      alert("Gagal mengarkib ulasan.");
     }
   };
 
@@ -137,6 +134,7 @@ export default function AdminTestimoniPage() {
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
+                  disabled={!can("reviews.edit")}
                   onClick={() => handleToggleApprove(t.id, t.is_approved)}
                   className={`px-3 py-1.5 text-xs font-bold rounded-xl transition cursor-pointer ${
                     t.is_approved
@@ -147,10 +145,11 @@ export default function AdminTestimoniPage() {
                   {t.is_approved ? "Nyah-lulus" : "Luluskan ✓"}
                 </button>
                 <button
+                  disabled={!can("reviews.archive")}
                   onClick={() => handleDelete(t.id)}
                   className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-xl transition cursor-pointer"
                 >
-                  Padam
+                  Arkib
                 </button>
               </div>
             </div>

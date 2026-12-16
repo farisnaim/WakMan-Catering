@@ -1,4 +1,5 @@
 "use client";
+import { archiveRow, useAccess } from "@/components/admin/Access";
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -53,15 +54,16 @@ function PackageImagePreview({
         type="button"
         onClick={onRemove}
         className="absolute right-1.5 top-1.5 rounded-full bg-rose-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-700"
-        aria-label={`Padam gambar ${index + 1} daripada pakej`}
+        aria-label={`Alih keluar gambar ${index + 1} daripada pakej`}
       >
-        Padam
+        Arkib
       </button>
     </div>
   );
 }
 
 export default function AdminMenuPage() {
+  const { can } = useAccess();
   const [packages, setPackages] = useState<MenuPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -231,56 +233,18 @@ export default function AdminMenuPage() {
     }
   };
 
-  // Fungsi padam pakej beserta gambar dalam Supabase Storage
+  // Kekalkan gambar supaya pakej boleh dipulihkan
   const handleDelete = async (pkg: MenuPackage) => {
-    if (
-      !confirm(
-        `Adakah anda pasti mahu memadam pakej "${pkg.name}" beserta gambar-gambarnya?`,
-      )
-    )
-      return;
-
     try {
-      // 1. Padam fail gambar dari Supabase Storage jika wujud
-      if (pkg.images && pkg.images.length > 0) {
-        const pathsToDelete: string[] = [];
-
-        pkg.images.forEach((url) => {
-          if (url.includes("gambar-pakej")) {
-            const parts = url.split("gambar-pakej/");
-            if (parts.length > 1) {
-              const filePath = parts[1].split("?")[0];
-              pathsToDelete.push(filePath);
-            }
-          }
-        });
-
-        if (pathsToDelete.length > 0) {
-          const { error: storageError } = await supabase.storage
-            .from("gambar-pakej")
-            .remove(pathsToDelete);
-
-          if (storageError) {
-            console.error("Ralat memadam gambar dari Storage:", storageError);
-          }
-        }
-      }
-
-      // 2. Padam rekod pakej dari jadual pangkalan data
-      const { error: dbError } = await supabase
-        .from("menu_packages")
-        .delete()
-        .eq("id", pkg.id);
-
-      if (dbError) throw dbError;
+      if (!(await archiveRow("menu_packages", pkg.id))) return;
 
       if (editingId === pkg.id) {
         resetForm();
       }
       void Promise.resolve().then(fetchPackages);
     } catch (err) {
-      console.error("Ralat memadam pakej menu:", err);
-      alert("Gagal memadam pakej menu.");
+      console.error("Ralat mengarkib pakej menu:", err);
+      alert("Gagal mengarkib pakej menu.");
     }
   };
 
@@ -471,8 +435,8 @@ export default function AdminMenuPage() {
               )}
               <p className="text-[10px] text-slate-400">
                 Gambar pilihan akan dimuat naik secara automatik. Pratonton dan
-                pautan akan muncul di sini; tekan Padam jika gambar tersalah
-                pilih. Simpan pakej selepas selesai.
+                pautan akan muncul di sini; tekan Alih keluar jika gambar
+                tersalah pilih. Simpan pakej selepas selesai.
               </p>
             </div>
 
@@ -494,7 +458,11 @@ export default function AdminMenuPage() {
 
             <button
               type="submit"
-              disabled={saving || uploading}
+              disabled={
+                saving ||
+                uploading ||
+                !can(editingId ? "menu.edit" : "menu.create")
+              }
               className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white font-bold rounded-xl shadow-xs transition cursor-pointer"
             >
               {saving
@@ -556,16 +524,18 @@ export default function AdminMenuPage() {
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
+                      disabled={!can("menu.edit")}
                       onClick={() => handleEdit(pkg)}
                       className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition cursor-pointer"
                     >
                       Edit
                     </button>
                     <button
+                      disabled={!can("menu.archive")}
                       onClick={() => handleDelete(pkg)}
                       className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-xl transition cursor-pointer"
                     >
-                      Padam
+                      Arkib
                     </button>
                   </div>
                 </div>

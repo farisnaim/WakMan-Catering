@@ -103,3 +103,68 @@
 .wm-admin .wm-login :is(a, button[type="button"]):hover {
   text-decoration: underline;
 }
+
+.wm-admin .staff {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  padding-bottom: 5rem;
+}
+.wm-admin .staff :is(section, form) {
+  background: white;
+  border: 1px solid #dfe3e1;
+  border-radius: 1.15rem;
+  padding: clamp(0.9rem, 3vw, 1.65rem);
+}
+.wm-admin .staff :is(h2, h3) {
+  font-weight: 750;
+  margin-bottom: 0.8rem;
+  font-size: 1.1rem;
+}
+.wm-admin .staff article {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  border-top: 1px solid #dfe3e1;
+  padding: 1rem 0;
+  margin-top: 0.6rem;
+}
+.wm-admin .staff button:not(.wm-action) {
+  padding: 0.6rem 0.85rem;
+  background: #edf3f7;
+  color: #173a56;
+  border-radius: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 42px;
+}
+.wm-admin .staff button:hover {
+  filter: brightness(0.94);
+}
+.wm-admin .staff button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wm-admin .staff table {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 1rem;
+}
+.wm-admin .staff :is(td, th) {
+  padding: 0.75rem 0.4rem;
+  border-bottom: 1px solid #dfe3e1;
+}
+.wm-admin .staff input[type="checkbox"] {
+  accent-color: #224c6a;
+  vertical-align: middle;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.wm-admin .staff small {
+  color: #526577;
+}
+.wm-admin .staff summary {
+  cursor: pointer;
+  font-weight: 600;
+}

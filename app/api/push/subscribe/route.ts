@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { operator } from "@/lib/operator";
 
 export async function POST(request: Request) {
-  const supabase = await operator(request);
+  const supabase = await operator(request, "owner");
   if (!supabase)
     return NextResponse.json({ error: "Sila log masuk" }, { status: 401 });
   try {

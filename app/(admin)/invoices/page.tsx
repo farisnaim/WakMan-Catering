@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "@/components/admin/Access";
 import ShareDocument from "@/components/admin/ShareDocument";
 import Payments from "@/components/admin/Payments";
 
@@ -28,6 +29,7 @@ interface InvoiceData {
 }
 
 export default function InvoicesPage() {
+  const { can } = useAccess();
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState<string>("");
@@ -191,12 +193,14 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          <Link
-            href="/invoices/new"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
-          >
-            + Invois Baharu
-          </Link>
+          {can("invoices.create") && (
+            <Link
+              href="/invoices/new"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition shrink-0"
+            >
+              + Invois Baharu
+            </Link>
+          )}
         </div>
       </div>
 

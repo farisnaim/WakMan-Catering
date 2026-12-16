@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "./admin/Access";
 import { useState, useEffect } from "react";
 import {
   DragDropContext,
@@ -51,6 +52,7 @@ export default function KanbanBoard({
   onSendWhatsApp,
   updatingId,
 }: KanbanBoardProps) {
+  const { can } = useAccess();
   const orders = initialOrders;
   const [tab, setTab] = useState("pending");
   const [enabled, setEnabled] = useState(false);
@@ -133,6 +135,9 @@ export default function KanbanBoard({
                     ) : (
                       columnOrders.map((order, index) => (
                         <Draggable
+                          isDragDisabled={
+                            !can("board.edit") || !can("orders.edit")
+                          }
                           key={order.id.toString()}
                           draggableId={order.id.toString()}
                           index={index}

@@ -1,4 +1,5 @@
 "use client";
+import { Access, type Staff } from "./admin/Access";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -8,22 +9,66 @@ export default function AdminAccess({
 }: {
   children: React.ReactNode;
 }) {
-  const [role, setRole] = useState("loading"),
+  const [staff, setStaff] = useState<Staff | null>(null),
+    [role, setRole] = useState("loading"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
+    let current = 0,
+      active = false,
+      recovering = false;
+    async function check() {
+      const id = ++current;
+      const { data, error } = await supabase.rpc("wm_identity");
+      if (id !== current || recovering) return;
+      if (error) {
+        setStaff(null);
+        setRole("");
+        setError("Sambungan gagal. Cuba lagi.");
+        return;
+      }
+      if (!data && active) {
+        active = false;
+        await supabase.auth.signOut({ scope: "local" });
+        setError("Akses ditamatkan. Hubungi pemilik.");
+        return;
+      }
+      active = !!data;
+      setStaff(data);
+      setRole(data?.role || "");
+      if (!data) setError("Akaun ini tiada akses pentadbir.");
+    }
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      ++current;
       if (event === "PASSWORD_RECOVERY") {
+        recovering = true;
         setRole("recover");
         return;
       }
-      setRole(session?.user.app_metadata.wm_role || "");
+      if (!session) {
+        active = false;
+        recovering = false;
+        setStaff(null);
+        setRole("");
+        return;
+      }
+      if (!recovering) setTimeout(() => void check(), 0);
     });
-    return () => subscription.unsubscribe();
+    const refresh = () => {
+      if (active && !recovering) void check();
+    };
+    const timer = setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      ++current;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      subscription.unsubscribe();
+    };
   }, []);
-  if (role === "recover")
+  if (role === "recover" || role === "pending")
     return (
       <main className="wm-login">
         <form
@@ -34,12 +79,28 @@ export default function AdminAccess({
               password: String(new FormData(e.currentTarget).get("password")),
             });
             if (error) setError("Sila cuba lagi.");
-            else await supabase.auth.signOut({ scope: "local" });
+            else {
+              if (role === "pending") {
+                const activated = await supabase.rpc("wm_identity", {
+                  accept_invite: true,
+                });
+                if (activated.data?.role !== "admin") {
+                  setError("Jemputan tamat atau tidak sah.");
+                  return;
+                }
+              }
+              await supabase.auth.signOut({ scope: "local" });
+              setError("Kata laluan disimpan. Sila log masuk.");
+            }
           }}
         >
-          <h1 className="text-xl font-bold">Tetapkan semula kata laluan</h1>
+          <h1 className="text-xl font-bold">
+            {role === "pending"
+              ? "Terima jemputan pentadbir"
+              : "Tetapkan semula kata laluan"}
+          </h1>
           <label className="block">
-            Kata laluan baharu
+            Kata laluan baharu (minimum 12 aksara)
             <input
               className="wm-field"
               type="password"
@@ -54,7 +115,8 @@ export default function AdminAccess({
       </main>
     );
   if (role === "loading") return <p className="p-8">Menyemak sesi…</p>;
-  if (["admin", "owner"].includes(role)) return children;
+  if (staff && ["admin", "owner"].includes(role))
+    return <Access.Provider value={staff}>{children}</Access.Provider>;
   return (
     <main className="wm-login">
       <form
@@ -69,8 +131,14 @@ export default function AdminAccess({
             email: String(data.get("email")).trim(),
             password: String(data.get("password")),
           });
-          if (!user || !["owner", "admin"].includes(user.app_metadata.wm_role))
+          if (!user) {
+            void supabase
+              .rpc("wm_login_notice", {
+                address: String(data.get("email")).trim(),
+              })
+              .then(() => {});
             setError("Log masuk gagal. Semak akaun dan akses pentadbir.");
+          }
           setBusy(false);
         }}
       >
@@ -114,10 +182,17 @@ export default function AdminAccess({
           onClick={async (e) => {
             const email = e.currentTarget.form?.querySelector("input");
             if (!email?.reportValidity()) return;
-            await supabase.auth.resetPasswordForEmail(email.value, {
-              redirectTo: location.origin + "/dashboard",
-            });
-            setError("Semak e-mel anda jika akaun berdaftar.");
+            const { error } = await supabase.auth.resetPasswordForEmail(
+              email.value,
+              {
+                redirectTo: location.origin + "/dashboard",
+              },
+            );
+            setError(
+              error
+                ? "Gagal menghantar pautan. Cuba lagi kemudian."
+                : "Semak e-mel anda jika akaun berdaftar.",
+            );
           }}
         >
           Lupa kata laluan?

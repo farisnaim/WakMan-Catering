@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "./Access";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 const names = { quote: "Sebut harga", invoice: "Invois", receipt: "Resit" };
@@ -16,6 +17,17 @@ export default function ShareDocument({
   const [url, setUrl] = useState(""),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false);
+  const { can } = useAccess();
+  if (
+    !can(
+      kind === "quote"
+        ? "quotes.edit"
+        : kind === "receipt"
+          ? "payments.create"
+          : "invoices.edit",
+    )
+  )
+    return null;
   async function change(withdraw: boolean) {
     setBusy(true);
     setUrl("");

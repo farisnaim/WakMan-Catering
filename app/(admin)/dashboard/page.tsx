@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "@/components/admin/Access";
 import Monthly from "@/components/admin/Monthly";
 import Requests from "@/components/admin/Requests";
 
@@ -41,6 +42,26 @@ interface CustomerMapItem {
 }
 
 export default function DashboardPage() {
+  const { owner, can, user } = useAccess();
+  if (!owner)
+    return (
+      <div className="space-y-5">
+        <h1 className="font-bold text-2xl">Selamat datang, {user?.name}</h1>
+        <p>Pilih modul melalui menu pentadbir.</p>
+        {can("orders.create") && (
+          <Link href="/orders/new" className="wm-action">
+            + Tempahan Baharu
+          </Link>
+        )}
+        {can("orders.view") && <Requests />}
+        {(can("finance.sales") ||
+          can("finance.profit") ||
+          can("finance.cost")) && <Monthly />}
+      </div>
+    );
+  return <OwnerDashboard />;
+}
+function OwnerDashboard() {
   const [stats, setStats] = useState<DashboardStats>({
     totalCustomers: 0,
     totalOrders: 0,
@@ -273,7 +294,13 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
-
+      <Link href="/dashboard/admins" className="wm-action">
+        Pengurusan pentadbir
+      </Link>{" "}
+      <Link className="ml-3 underline" href="/dashboard/activity-logs">
+        Log aktiviti
+      </Link>
+      <Alerts />
       <Requests />
       <Monthly />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -357,7 +384,6 @@ export default function DashboardPage() {
           </p>
         </div>
       </div>
-
       {/* Quick Button / Akses Cepat */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
         <h2 className="font-bold text-slate-900 text-sm">
@@ -425,7 +451,6 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
-
       {/* Jadual Aktiviti Terkini */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 5 Tempahan Terkini */}
@@ -550,4 +575,29 @@ export default function DashboardPage() {
       </div>
     </div>
   );
+}
+
+function Alerts() {
+  const [items, set] = useState<{ id: number; event: string; at: string }[]>(
+    [],
+  );
+  useEffect(() => {
+    const load = () =>
+      void supabase
+        .rpc("wm_manage", { op: "alerts" })
+        .then(({ data }) => set(data?.slice(0, 4) ?? []));
+    load();
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  return items.length ? (
+    <section className="bg-white rounded-2xl p-4">
+      <h2 className="font-bold">Pemberitahuan pemilik</h2>
+      {items.map((i) => (
+        <p key={i.id}>
+          #{i.id} · {i.event} · {new Date(i.at).toLocaleString("ms-MY")}
+        </p>
+      ))}
+    </section>
+  ) : null;
 }

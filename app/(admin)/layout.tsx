@@ -1,3 +1,4 @@
+import { Boundary } from "@/components/admin/Access";
 import "./admin.css";
 export const metadata = { robots: { index: false, follow: false } };
 import AdminNavbar from "@/components/admin/Navbar";
@@ -24,7 +25,9 @@ export default function AdminLayout({
 
             {/* Kawasan Utama (Main Content) */}
             <main className="flex-1 w-full min-w-0 px-4 py-6 sm:px-6 md:px-8 overflow-y-auto">
-              <div className="max-w-7xl mx-auto space-y-6">{children}</div>
+              <div className="max-w-7xl mx-auto space-y-6">
+                <Boundary>{children}</Boundary>
+              </div>
             </main>
           </div>
 

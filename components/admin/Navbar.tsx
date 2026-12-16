@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccess } from "./Access";
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -7,6 +8,7 @@ import Link from "next/link";
 import NotificationBell from "@/components/NotificationBell";
 
 export default function AdminNavbar() {
+  const { can } = useAccess();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [isVisible, setIsVisible] = useState(true);
@@ -66,26 +68,28 @@ export default function AdminNavbar() {
           </div>
 
           {/* Bar Carian Global */}
-          <form
-            onSubmit={handleSearch}
-            className="flex-1 min-w-0 max-w-xs md:max-w-md"
-          >
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 text-xs">
-                🔍
-              </span>
-              <input
-                aria-label="Carian"
-                type="text"
-                placeholder="Cari ID (#), nama, telefon..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-4 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-slate-900 transition"
-              />
-            </div>
-          </form>
+          {can("orders.view") && (
+            <form
+              onSubmit={handleSearch}
+              className="flex-1 min-w-0 max-w-xs md:max-w-md"
+            >
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 text-xs">
+                  🔍
+                </span>
+                <input
+                  aria-label="Carian"
+                  type="text"
+                  placeholder="Cari ID (#), nama, telefon..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-4 py-1.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-slate-900 transition"
+                />
+              </div>
+            </form>
+          )}
 
-          <NotificationBell />
+          {can("notifications.view") && <NotificationBell />}
 
           {/* Indikator Status & Profil */}
           <div className="hidden sm:flex items-center gap-3">

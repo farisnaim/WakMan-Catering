@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useAccess } from "./Access";
 import Link from "next/link";
 import Image from "next/image"; // Import Image dari Next.js
 
 export default function QuickActionButton() {
+  const { allowed } = useAccess();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -12,23 +14,27 @@ export default function QuickActionButton() {
       {/* Menu Pilihan Pantas (Pop-up Menu) */}
       {isOpen && (
         <div className="mb-3 flex flex-col gap-2 items-end animate-in fade-in slide-in-from-bottom-3 duration-200">
-          <Link
-            href="/orders/new"
-            onClick={() => setIsOpen(false)}
-            className="flex items-center gap-2 bg-white border border-gray-200 text-gray-800 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg hover:bg-gray-50 transition"
-          >
-            <span>📝</span>
-            <span>Bina Tempahan Baru</span>
-          </Link>
+          {allowed("/orders/new") && (
+            <Link
+              href="/orders/new"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-2 bg-white border border-gray-200 text-gray-800 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg hover:bg-gray-50 transition"
+            >
+              <span>📝</span>
+              <span>Bina Tempahan Baru</span>
+            </Link>
+          )}
 
-          <Link
-            href="/board"
-            onClick={() => setIsOpen(false)}
-            className="flex items-center gap-2 bg-white border border-gray-200 text-gray-800 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg hover:bg-gray-50 transition"
-          >
-            <span>📋</span>
-            <span>Buka Papan Kanban</span>
-          </Link>
+          {allowed("/board") && (
+            <Link
+              href="/board"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-2 bg-white border border-gray-200 text-gray-800 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg hover:bg-gray-50 transition"
+            >
+              <span>📋</span>
+              <span>Buka Papan Kanban</span>
+            </Link>
+          )}
 
           <a
             href="https://wa.me/"

@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "@/components/admin/Access";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -20,6 +21,7 @@ interface WaiterApplication {
 }
 
 export default function AdminWaitersPage() {
+  const { can } = useAccess();
   const [applications, setApplications] = useState<WaiterApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -310,6 +312,7 @@ export default function AdminWaitersPage() {
                     {/* Status */}
                     <td className="p-4">
                       <select
+                        disabled={!can("crew.edit")}
                         value={app.status || "pending"}
                         onChange={(e) => updateStatus(app.id, e.target.value)}
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase border focus:outline-none focus:border-amber-500 cursor-pointer ${

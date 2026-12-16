@@ -39,6 +39,7 @@ try {
     { name: "20261215000100_base", sql: sql("scripts/development.sql") },
   ]);
   await backend.db.exec(sql("supabase/wm_upgrade.sql"));
+  await backend.db.exec(sql("supabase/wm_staff.sql"));
   await backend.db
     .exec(`drop policy if exists wm_files_local on storage.objects;
 create policy wm_files_local on storage.objects for all to authenticated using(public.wm_admin()) with check(public.wm_admin());`);

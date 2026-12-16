@@ -1,9 +1,11 @@
 "use client";
+import { archiveRow, useAccess } from "@/components/admin/Access";
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 export default function NotificationsPage() {
+  const { can } = useAccess();
   const [notifications, setNotifications] = useState<
     {
       id: number;
@@ -51,9 +53,9 @@ export default function NotificationsPage() {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
   };
 
-  // Padam Notifikasi
+  // Arkib Notifikasi
   const deleteNotification = async (id: number) => {
-    await supabase.from("notifications").delete().eq("id", id);
+    if (!(await archiveRow("notifications", id))) return;
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
@@ -281,6 +283,7 @@ export default function NotificationsPage() {
                   </button>
                 )}
                 <button
+                  disabled={!can("notifications.archive")}
                   onClick={() => deleteNotification(item.id)}
                   style={{
                     background: "none",
@@ -290,7 +293,7 @@ export default function NotificationsPage() {
                     cursor: "pointer",
                   }}
                 >
-                  Padam
+                  Arkib
                 </button>
               </div>
             </div>
