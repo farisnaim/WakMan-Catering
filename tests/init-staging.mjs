@@ -13,6 +13,7 @@ try {
     await db.exec(readFileSync("tests/schema.sql", "utf8"));
   }
   await db.exec(readFileSync("supabase/wm_upgrade.sql", "utf8"));
+  await db.exec(readFileSync("supabase/wm_documents.sql", "utf8"));
   await db.query(
     "update auth.users set email=$1,email_confirmed_at=now() where id='00000000-0000-0000-0000-000000000001' and raw_app_meta_data->>'wm_role'='owner'",
     [email],

@@ -1,4 +1,5 @@
 "use client";
+import ServingType from "@/components/admin/ServingType";
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -33,6 +34,7 @@ export default function NewOrderPage() {
 
   // Data Tempahan
   const [eventDate, setEventDate] = useState("");
+  const [servingType, setServingType] = useState("");
   const [orderDetails, setOrderDetails] = useState("");
   const [status, setStatus] = useState("pending");
 
@@ -144,6 +146,7 @@ export default function NewOrderPage() {
           existingCustomerId,
           eventDate,
           orderDetails,
+          servingType,
           status,
         }),
       });
@@ -343,6 +346,7 @@ export default function NewOrderPage() {
               </select>
             </div>
 
+            <ServingType value={servingType} onChange={setServingType} />
             <div className="space-y-1 sm:col-span-2 pt-2">
               <label className="text-xs font-bold text-slate-700 block">
                 Keseluruhan Mesej / Butiran Tempahan (Paste Dari Mesej

@@ -1,4 +1,6 @@
 "use client";
+import ServingType from "@/components/admin/ServingType";
+import { documentTotals } from "@/lib/business.mjs";
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -23,6 +25,12 @@ interface InvoiceItem {
 }
 
 interface Order {
+  serving_type?: string;
+  quotation_data?: {
+    items?: unknown;
+    delivery_fee?: number;
+    serving_type?: string;
+  };
   id: number;
   order_number?: string;
   customer_id: number;
@@ -67,6 +75,7 @@ export default function NewInvoicePage() {
   const [items, setItems] = useState<InvoiceItem[]>([
     { item_name: "", qty: 1, unit_price: 0 },
   ]);
+  const [servingType, setServingType] = useState("");
   const [deliveryFee, setDeliveryFee] = useState<number>(0);
   const [depositAmount, setDepositAmount] = useState<number>(0);
   const [notes, setNotes] = useState("");
@@ -151,6 +160,8 @@ export default function NewInvoicePage() {
       setSelectedCustomer(null);
       setCustomerSearch("");
       setEventDate("");
+      setServingType("");
+      setDeliveryFee(0);
       setItems([{ item_name: "", qty: 1, unit_price: 0 }]);
       setDepositAmount(0);
       return;
@@ -166,17 +177,24 @@ export default function NewInvoicePage() {
         setIsCustomerLocked(false);
       }
 
-      if (order.event_date) setEventDate(order.event_date);
-
-      const parsedItems = parseOrderItems(order.items_data);
-      if (parsedItems.length > 0) {
-        setItems(parsedItems);
+      if (!order.customers) {
+        setSelectedCustomer(null);
+        setCustomerSearch("");
       }
-
-      const dep = order.deposit_paid ?? order.deposit_amount;
-      if (dep !== undefined && dep !== null) {
-        setDepositAmount(Number(dep));
-      }
+      setEventDate(order.event_date || "");
+      setServingType(
+        order.serving_type ?? order.quotation_data?.serving_type ?? "",
+      );
+      setDeliveryFee(Number(order.quotation_data?.delivery_fee ?? 0));
+      const parsedItems = parseOrderItems(
+        order.items_data ?? order.quotation_data?.items,
+      );
+      setItems(
+        parsedItems.length
+          ? parsedItems
+          : [{ item_name: "", qty: 1, unit_price: 0 }],
+      );
+      setDepositAmount(Number(order.deposit_paid ?? order.deposit_amount ?? 0));
     }
   };
 
@@ -206,13 +224,11 @@ export default function NewInvoicePage() {
     }
   };
 
-  const subtotal = items.reduce(
-    (sum, item) =>
-      sum + (Number(item.qty) || 0) * (Number(item.unit_price) || 0),
-    0,
-  );
-  const totalAmount = subtotal + Number(deliveryFee);
-  const balanceDue = totalAmount - Number(depositAmount);
+  const {
+    itemTotal: subtotal,
+    subtotal: totalAmount,
+    balance: balanceDue,
+  } = documentTotals(items, deliveryFee, depositAmount);
 
   const filteredCustomers = customers.filter(
     (c) =>
@@ -242,6 +258,7 @@ export default function NewInvoicePage() {
     const generatedSlug = `${invoiceNumber.toLowerCase()}-${crypto.randomUUID()}`;
 
     const invoicePayload = {
+      serving_type: servingType.trim() || null,
       invoice_number: invoiceNumber,
       po_number: poNumber.trim() || null,
       order_id: selectedOrderId ? Number(selectedOrderId) : null,
@@ -274,7 +291,9 @@ export default function NewInvoicePage() {
 
   const activeOrder = orders.find((o) => String(o.id) === selectedOrderId);
   const extractedOrderItems = activeOrder
-    ? parseOrderItems(activeOrder.items_data)
+    ? parseOrderItems(
+        activeOrder.items_data ?? activeOrder.quotation_data?.items,
+      )
     : [];
 
   useEffect(() => {
@@ -557,6 +576,7 @@ export default function NewInvoicePage() {
                 </select>
               </div>
 
+              <ServingType value={servingType} onChange={setServingType} />
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Tarikh Due (Locked)
@@ -639,10 +659,15 @@ export default function NewInvoicePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Cas Penghantaran (RM) - Opsional
+                <label
+                  htmlFor="delivery"
+                  className="block text-xs font-bold text-slate-700 mb-1"
+                >
+                  Caj Penghantaran (RM)
                 </label>
                 <input
+                  id="delivery"
+                  min="0"
                   type="number"
                   step="0.01"
                   placeholder="0.00"
@@ -683,13 +708,13 @@ export default function NewInvoicePage() {
 
               <div className="w-full md:w-72 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
                 <div className="flex justify-between text-slate-600">
-                  <span>Subtotal:</span>
+                  <span>Jumlah item:</span>
                   <span className="font-mono font-bold">
                     RM {subtotal.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Cas Penghantaran:</span>
+                  <span>Caj Penghantaran:</span>
                   <span className="font-mono font-bold">
                     RM {Number(deliveryFee).toFixed(2)}
                   </span>

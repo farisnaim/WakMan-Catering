@@ -15,8 +15,17 @@ export async function POST(request: Request) {
       existingCustomerId,
       eventDate,
       orderDetails,
+      servingType,
       status,
     } = body;
+    if (
+      servingType != null &&
+      (typeof servingType !== "string" || servingType.length > 120)
+    )
+      return NextResponse.json(
+        { error: "Jenis hidangan tidak sah." },
+        { status: 400 },
+      );
 
     if (!["pending", "completed", "cancelled"].includes(status || "pending"))
       return NextResponse.json(
@@ -69,6 +78,7 @@ export async function POST(request: Request) {
         {
           customer_id: customerIdToUse,
           event_date: eventDate || null,
+          serving_type: servingType?.trim() || null,
           order_details: orderDetails?.trim() || null,
           status: status || "pending",
         },

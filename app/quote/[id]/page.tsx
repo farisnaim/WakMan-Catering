@@ -22,6 +22,7 @@ interface QuotationItem {
 }
 
 interface PublicQuotationData {
+  serving_type?: string;
   id: number;
   customer_id: number;
   event_date: string | null;
@@ -36,6 +37,8 @@ interface PublicQuotationData {
     items?: QuotationItem[];
     notes?: string;
     expiry?: string;
+    serving_type?: string;
+    delivery_fee?: number;
     total_price?: number;
   } | null;
   customers: CustomerData | null;
@@ -156,6 +159,8 @@ export default function PublicQuotationPage({
         time: quotation.time,
         venue: quotation.venue,
         expiry: q?.expiry,
+        servingType: q?.serving_type ?? quotation.serving_type,
+        delivery: q?.delivery_fee ?? 0,
         notes: q?.notes,
         status: quotation.status,
         items: q?.items?.length
@@ -163,7 +168,10 @@ export default function PublicQuotationPage({
           : [
               {
                 name: quotation.order_details || "Perkhidmatan katering",
-                total,
+                total:
+                  (Math.round(total * 100) -
+                    Math.round((q?.delivery_fee ?? 0) * 100)) /
+                  100,
               },
             ],
         total,

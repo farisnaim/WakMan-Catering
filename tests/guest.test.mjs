@@ -7,13 +7,14 @@ test("guest documents and verified email accounts stay separate", async (t) => {
   t.after(() => db.close());
   await db.exec(readFileSync("tests/schema.sql", "utf8"));
   await db.exec(readFileSync("supabase/wm_upgrade.sql", "utf8"));
+  await db.exec(readFileSync("supabase/wm_documents.sql", "utf8"));
   await db.exec(`alter table auth.users add column encrypted_password text,add column last_sign_in_at timestamptz;
   create table auth.sessions(id uuid,user_id uuid);
   alter table orders add column deposit_paid numeric; alter table testimonials add column id int;`);
   await db.exec(readFileSync("supabase/wm_staff.sql", "utf8"));
   await db.exec(`insert into customers(customer_name,portal_email) values('Guest',null),('Email','client@example.test');
- insert into orders(customer_id,quotation_data) values(1,'{"items":[{"item_name":"Rice","qty":2,"unit_price":10,"private":"hidden"}],"total_price":20}');
- update invoices set invoice_number='INV-TEST',items_data='[{"description":"Rice","qty":2,"unit_price":10}]' where id=1;`);
+ insert into orders(customer_id,quotation_data) values(1,'{"items":[{"item_name":"Rice","qty":2,"unit_price":10,"private":"hidden"}],"total_price":25,"delivery_fee":5,"serving_type":"Bufet"}');
+ update invoices set serving_type='Pek',invoice_number='INV-TEST',items_data='[{"description":"Rice","qty":2,"unit_price":10}]' where id=1;`);
   const run = async (sql, args = []) => (await db.query(sql, args)).rows[0]?.v;
   const operator = () =>
     db.exec(
@@ -31,6 +32,9 @@ test("guest documents and verified email accounts stay separate", async (t) => {
   await assert.rejects(issue("invoice"));
   await assert.rejects(run("select * from wm_links"));
   assert.equal(await open("1"), null);
+  assert.equal((await open(quote)).delivery, 5);
+  assert.equal((await open(quote)).servingType, "Bufet");
+  assert.equal((await open(invoice)).servingType, "Pek");
   assert.equal((await open(quote)).items[0].name, "Rice");
   assert.ok(!JSON.stringify(await open(quote)).includes("hidden"));
   assert.equal((await open(invoice)).transactions, undefined);
@@ -58,4 +62,15 @@ test("guest documents and verified email accounts stay separate", async (t) => {
     "reset role;update auth.users set email_confirmed_at=null where email='client@example.test'",
   );
   assert.equal(await run("select wm_customer() v"), null);
+});
+
+import { documentTotals } from "../lib/business.mjs";
+test("delivery is added once before deducting deposit", () => {
+  const items = [{ qty: 3, unit_price: 10.1 }];
+  assert.deepEqual(documentTotals(items, 5.15, 10), {
+    itemTotal: 30.3,
+    subtotal: 35.45,
+    balance: 25.45,
+  });
+  assert.equal(documentTotals(items).subtotal, 30.3);
 });

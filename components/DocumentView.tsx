@@ -37,6 +37,7 @@ export type DocumentData = {
   notes?: string | null;
   status?: string;
   delivery?: number;
+  servingType?: string | null;
   paid?: number;
   balance?: number;
   total?: number;
@@ -209,7 +210,7 @@ export default function DocumentView({
               )}
             </dl>
           </section>
-          {(event || doc.time || doc.venue) && (
+          {(event || doc.time || doc.venue || doc.servingType) && (
             <section className={s.event}>
               <h3>Maklumat Majlis &amp; Penghantaran</h3>
               <div>
@@ -223,27 +224,16 @@ export default function DocumentView({
                     </strong>
                   </div>
                 )}
-                {items.length > 0 && (
+                {doc.servingType && (
                   <div>
                     <small>Jenis hidangan</small>
-                    <strong>
-                      {items
-                        .map((i) => i.item_name || i.name)
-                        .filter(Boolean)
-                        .join(", ") || "Mengikut butiran di bawah"}
-                    </strong>
+                    <strong>{doc.servingType}</strong>
                   </div>
                 )}
                 {doc.venue && (
                   <div>
                     <small>Lokasi penghantaran</small>
                     <strong>{doc.venue}</strong>
-                  </div>
-                )}
-                {Number(doc.delivery) > 0 && (
-                  <div>
-                    <small>Caj penghantaran</small>
-                    <strong>{money(Number(doc.delivery))}</strong>
                   </div>
                 )}
               </div>
@@ -318,10 +308,10 @@ export default function DocumentView({
                   </td>
                 </tr>
               )}
-              {!receipt && Number(doc.delivery) > 0 && (
+              {!receipt && (
                 <tr>
-                  <td colSpan={3}>Penghantaran</td>
-                  <td>{money(Number(doc.delivery))}</td>
+                  <td colSpan={3}>Caj Penghantaran</td>
+                  <td>{money(Number(doc.delivery ?? 0))}</td>
                 </tr>
               )}
             </tbody>
@@ -360,7 +350,7 @@ export default function DocumentView({
                 {receipt
                   ? "Jumlah bersih"
                   : quote
-                    ? "Anggaran jumlah"
+                    ? "Subtotal termasuk penghantaran"
                     : due < 0
                       ? "Kredit"
                       : cancelled

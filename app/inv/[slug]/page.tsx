@@ -35,6 +35,7 @@ interface PublicInvoiceData {
   venue?: string;
   event_date?: string | null;
   delivery_fee?: number;
+  serving_type?: string;
   invoice_date: string | null;
   due_date: string | null;
   total_amount: number;
@@ -186,6 +187,7 @@ export default function PublicInvoicePage({
         po: invoice.po_number,
         due: invoice.due_date,
         delivery: invoice.delivery_fee,
+        servingType: invoice.serving_type,
         status: invoice.status,
         items: Array.isArray(invoice.items_data) ? invoice.items_data : [],
         total: totalAmount,

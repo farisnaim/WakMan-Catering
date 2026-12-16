@@ -1,4 +1,6 @@
 "use client";
+import ServingType from "@/components/admin/ServingType";
+import { documentTotals } from "@/lib/business.mjs";
 import { useAccess } from "@/components/admin/Access";
 import EventOps from "@/components/admin/EventOps";
 
@@ -42,6 +44,8 @@ export default function OrderDetailPage({
 
   // State Itemize & Pricing
   const [items, setItems] = useState<QuotationItem[]>([]);
+  const [servingType, setServingType] = useState("");
+  const [deliveryFee, setDeliveryFee] = useState("");
   const [depositPaid, setDepositPaid] = useState<number | string>(0);
   const [notes, setNotes] = useState(
     "Terima kasih atas tempahan anda. Sebarang pertanyaan sila hubungi pihak kami. Harga dan ketetapan quotation ini hanya terpakai untuk 30 hari sahaja dari tarikh sebut harga dikeluarkan.",
@@ -70,6 +74,10 @@ export default function OrderDetailPage({
 
       const fullOrder = { ...orderData, customers: customerData };
       setOrder(fullOrder);
+      setServingType(
+        fullOrder.serving_type ?? fullOrder.quotation_data?.serving_type ?? "",
+      );
+      setDeliveryFee(String(fullOrder.quotation_data?.delivery_fee ?? ""));
       setStatus(fullOrder.status || "pending");
       setDepositPaid(
         fullOrder.deposit_paid !== null && fullOrder.deposit_paid !== undefined
@@ -166,17 +174,15 @@ export default function OrderDetailPage({
     setItems(items.filter((item) => item.id !== id));
   };
 
-  const calculateSubtotal = () => {
-    return items.reduce((acc, curr) => {
-      const q = curr.qty === "" ? 0 : Number(curr.qty || 0);
-      const p = curr.unit_price === "" ? 0 : Number(curr.unit_price || 0);
-      return acc + q * p;
-    }, 0);
-  };
+  const { itemTotal, subtotal } = documentTotals(items, Number(deliveryFee));
 
   const handleSaveQuotation = async () => {
+    if (deliveryFee && !/^\d+(\.\d{1,2})?$/.test(deliveryFee))
+      return alert(
+        "Masukkan caj penghantaran positif atau sifar dengan maksimum dua tempat perpuluhan.",
+      );
     setSaving(true);
-    const totalCalc = calculateSubtotal();
+    const totalCalc = subtotal;
 
     // Sediakan senarai item yang bersih untuk disimpan ke DB
     const cleanedItems = items.map((it) => ({
@@ -186,6 +192,9 @@ export default function OrderDetailPage({
     }));
 
     const quotationPayload = {
+      serving_type: servingType.trim() || null,
+      delivery_fee: Number(deliveryFee),
+      subtotal,
       expiry,
       items: cleanedItems,
       notes,
@@ -193,6 +202,7 @@ export default function OrderDetailPage({
     };
 
     const updatePayload = {
+      serving_type: quotationPayload.serving_type,
       status: status,
       total_price: totalCalc,
       deposit_paid: depositPaid === "" ? 0 : Number(depositPaid),
@@ -203,7 +213,9 @@ export default function OrderDetailPage({
     const { error } = await supabase
       .from("orders")
       .update(updatePayload)
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .select("id")
+      .single();
 
     setSaving(false);
     if (!error) {
@@ -269,7 +281,7 @@ export default function OrderDetailPage({
       <EventOps
         onReserved={() => setStatus("processing")}
         id={String(orderId)}
-        sales={Number(calculateSubtotal())}
+        sales={Number(subtotal)}
       />
       <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-4">
         <div>
@@ -360,6 +372,7 @@ export default function OrderDetailPage({
         {/* Kolom Kanan: Pembina Quotation */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
+            <ServingType value={servingType} onChange={setServingType} />
             <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
@@ -458,6 +471,26 @@ export default function OrderDetailPage({
               ))}
             </div>
 
+            <div className="space-y-3 border-t border-slate-200 pt-4 text-sm text-slate-700">
+              <p className="flex justify-between">
+                Jumlah item <strong>RM {itemTotal.toFixed(2)}</strong>
+              </p>
+              <label className="flex flex-wrap justify-between gap-2 items-center">
+                Caj Penghantaran (RM)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  className="w-32 rounded-lg border border-slate-300 p-2 text-right"
+                  value={deliveryFee}
+                  onChange={(e) => setDeliveryFee(e.target.value)}
+                />
+              </label>
+              <p className="flex justify-between font-bold">
+                Subtotal <span>RM {subtotal.toFixed(2)}</span>
+              </p>
+            </div>
             {/* Deposit Paid Input */}
             <div className="pt-2 border-t border-slate-100">
               <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -483,7 +516,7 @@ export default function OrderDetailPage({
               <div className="flex justify-between items-center text-sm font-black text-slate-900 bg-slate-100 p-4 rounded-xl">
                 <span>JUMLAH SEBUT HARGA (ESTIMATED TOTAL):</span>
                 <span className="font-mono text-lg text-blue-700">
-                  RM {calculateSubtotal().toFixed(2)}
+                  RM {subtotal.toFixed(2)}
                 </span>
               </div>
 
