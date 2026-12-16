@@ -19,7 +19,7 @@ export async function sendTelegramGroupMessage(
     return;
   }
 
-  const body: any = {
+  const body: Record<string,unknown> = {
     chat_id: chatId,
     text: message,
     parse_mode: "HTML",

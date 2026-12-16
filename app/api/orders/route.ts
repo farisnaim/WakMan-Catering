@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { operator } from "@/lib/operator";
 import { sendTelegramGroupMessage } from "@/lib/telegram";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
-
 export async function POST(request: Request) {
+  const supabase = await operator(request);
+  if (!supabase)
+    return NextResponse.json({ error: "Sila log masuk" }, { status: 401 });
   try {
     const body = await request.json();
     const {
@@ -20,6 +19,11 @@ export async function POST(request: Request) {
       status,
     } = body;
 
+    if (!["pending", "completed", "cancelled"].includes(status || "pending"))
+      return NextResponse.json(
+        { error: "Sahkan slot melalui operasi majlis." },
+        { status: 400 },
+      );
     if (!customerName || !customerPhone) {
       return NextResponse.json(
         { error: "Nama dan No. Telefon pelanggan wajib diisi." },
@@ -96,7 +100,8 @@ export async function POST(request: Request) {
       success: true,
       data: createdOrder,
     });
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught instanceof Error ? caught : new Error("Ralat sistem");
     console.error("Ralat dalam API Orders POST:", err);
     return NextResponse.json(
       { error: err.message || "Gagal memproses tempahan." },

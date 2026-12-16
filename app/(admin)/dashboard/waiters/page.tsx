@@ -25,11 +25,7 @@ export default function AdminWaitersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  useEffect(() => {
-    fetchApplications();
-  }, []);
-
-  const fetchApplications = async () => {
+  async function fetchApplications() {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -44,7 +40,7 @@ export default function AdminWaitersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const updateStatus = async (id: string, newStatus: string) => {
     try {
@@ -112,6 +108,10 @@ export default function AdminWaitersPage() {
 
     return matchesSearch && matchesStatus;
   });
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchApplications);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 sm:p-8 space-y-6 font-sans">

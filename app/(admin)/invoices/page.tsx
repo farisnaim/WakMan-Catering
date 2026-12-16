@@ -1,4 +1,6 @@
 "use client";
+import ShareDocument from "@/components/admin/ShareDocument";
+import Payments from "@/components/admin/Payments";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -36,13 +38,8 @@ export default function InvoicesPage() {
     null,
   );
   const [isStatusModalOpen, setIsStatusModalOpen] = useState<boolean>(false);
-  const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
 
-  useEffect(() => {
-    fetchInvoices();
-  }, []);
-
-  const fetchInvoices = async () => {
+  async function fetchInvoices() {
     setLoading(true);
     try {
       const { data: invoiceData, error: invoiceError } = await supabase
@@ -65,7 +62,7 @@ export default function InvoicesPage() {
           ),
         );
 
-        let customerMap: Record<number, Customer> = {};
+        const customerMap: Record<number, Customer> = {};
 
         if (customerIds.length > 0) {
           const { data: customerData, error: customerError } = await supabase
@@ -74,7 +71,7 @@ export default function InvoicesPage() {
             .in("id", customerIds);
 
           if (!customerError && customerData) {
-            customerData.forEach((cust: any) => {
+            customerData.forEach((cust) => {
               customerMap[cust.id] = {
                 customer_name: cust.customer_name || "Pelanggan",
                 customer_phone: cust.customer_phone || "",
@@ -83,25 +80,24 @@ export default function InvoicesPage() {
           }
         }
 
-        const formattedInvoices: InvoiceData[] = invoiceData.map(
-          (inv: any) => ({
-            ...inv,
-            customers: inv.customer_id
-              ? customerMap[inv.customer_id] || null
-              : null,
-          }),
-        );
+        const formattedInvoices: InvoiceData[] = invoiceData.map((inv) => ({
+          ...inv,
+          customers: inv.customer_id
+            ? customerMap[inv.customer_id] || null
+            : null,
+        }));
 
         setInvoices(formattedInvoices);
       } else {
         setInvoices([]);
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat sistem:", err.message || err);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const formatRM = (val: number) => {
     return new Intl.NumberFormat("ms-MY", {
@@ -140,21 +136,8 @@ export default function InvoicesPage() {
   };
 
   // Fungsi Hantar Whatsapp
-  const handleSendWhatsapp = (inv: InvoiceData) => {
-    const rawPhone = inv.customers?.customer_phone || "";
-    let cleanPhone = rawPhone.replace(/[^0-9]/g, "");
-
-    if (cleanPhone.startsWith("0")) {
-      cleanPhone = "6" + cleanPhone;
-    }
-
-    if (!cleanPhone) {
-      alert("Nombor telefon pelanggan tidak sah atau tiada.");
-      return;
-    }
-
+  const invoiceMessage = (inv: InvoiceData, invoiceUrl: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const invoiceUrl = `${origin}/inv/${inv.slug || inv.id}`;
     const qrUrl = `${origin}/qr-duitnow-template.png`;
 
     const amountToPay = getDisplayBalanceDue(inv);
@@ -169,77 +152,7 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
     
 *Ingat Catering, Ingat WakMan Catering*`;
 
-    const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-      message,
-    )}`;
-    window.open(whatsappUrl, "_blank");
-  };
-
-  // Fungsi Kemaskini Status Bayaran
-  const handleUpdateStatus = async (newStatus: string) => {
-    if (!selectedInvoice) return;
-    setUpdatingStatus(true);
-
-    // Kemaskini status dan baki jika berstatus paid
-    const updatedPayload: any = { status: newStatus };
-    if (newStatus === "paid") {
-      updatedPayload.balance_due = 0;
-    }
-
-    const { error } = await supabase
-      .from("invoices")
-      .update(updatedPayload)
-      .eq("id", selectedInvoice.id);
-
-    setUpdatingStatus(false);
-    if (!error) {
-      setInvoices((prev) =>
-        prev.map((item) =>
-          item.id === selectedInvoice.id
-            ? {
-                ...item,
-                status: newStatus,
-                balance_due: newStatus === "paid" ? 0 : item.balance_due,
-              }
-            : item,
-        ),
-      );
-      setIsStatusModalOpen(false);
-      setSelectedInvoice(null);
-    } else {
-      alert("Gagal mengemaskini status: " + error.message);
-    }
-  };
-
-  // Fungsi Padam Invois
-  const handleDeleteInvoice = async (inv: InvoiceData) => {
-    const confirmed = window.confirm(
-      `Adakah anda pasti mahu memadam invois #${inv.invoice_number || inv.id}? Tindakan ini tidak boleh dibatalkan.`,
-    );
-
-    if (!confirmed) return;
-
-    try {
-      // Padam terus dari jadual invoices (data item ada dalam lajur items_data JSON)
-      const { error: invoiceError } = await supabase
-        .from("invoices")
-        .delete()
-        .eq("id", inv.id);
-
-      if (invoiceError) {
-        alert(
-          "Gagal memadam invois daripada pangkalan data: " +
-            invoiceError.message,
-        );
-        return;
-      }
-
-      // Kemaskini state tempatan
-      setInvoices((prev) => prev.filter((item) => item.id !== inv.id));
-      alert("Invois berjaya dipadamkan.");
-    } catch (err: any) {
-      alert("Ralat memadam invois: " + (err.message || err));
-    }
+    return message;
   };
 
   const filteredInvoices = invoices.filter((inv) => {
@@ -260,6 +173,10 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
 
     return matchesSearch && matchesStatus;
   });
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchInvoices);
+  }, []);
 
   return (
     <div className="p-6 space-y-6">
@@ -322,7 +239,7 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          <div className="wm-document overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
@@ -344,13 +261,19 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                       key={inv.id}
                       className="hover:bg-slate-50/50 transition"
                     >
-                      <td className="p-4 font-mono font-bold text-blue-600">
+                      <td
+                        data-label="No. Invois"
+                        className="p-4 font-mono font-bold text-blue-600"
+                      >
                         {inv.invoice_number || `#INV-${inv.id}`}
                       </td>
-                      <td className="p-4 font-mono text-slate-600">
+                      <td
+                        data-label="No. PO"
+                        className="p-4 font-mono text-slate-600"
+                      >
                         {inv.po_number || "-"}
                       </td>
-                      <td className="p-4">
+                      <td data-label="Pelanggan" className="p-4">
                         <p className="font-bold text-slate-900">
                           {inv.customers?.customer_name ||
                             "Pelanggan yang Dikasihi"}
@@ -359,20 +282,27 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                           {inv.customers?.customer_phone || "-"}
                         </p>
                       </td>
-                      <td className="p-4 font-mono text-slate-600">
+                      <td
+                        data-label="Tarikh Invois"
+                        className="p-4 font-mono text-slate-600"
+                      >
                         {inv.invoice_date || "-"}
                       </td>
-                      <td className="p-4 text-right font-mono font-bold text-slate-900">
+                      <td
+                        data-label="Jumlah (RM)"
+                        className="p-4 text-right font-mono font-bold text-slate-900"
+                      >
                         {formatRM(Number(inv.total_amount))}
                       </td>
                       <td
+                        data-label="Baki (RM)"
                         className={`p-4 text-right font-mono font-bold ${
                           balanceDue > 0 ? "text-rose-600" : "text-emerald-600"
                         }`}
                       >
                         {formatRM(balanceDue)}
                       </td>
-                      <td className="p-4 text-center">
+                      <td data-label="Status" className="p-4 text-center">
                         <span
                           className={`px-2.5 py-1 border rounded-full text-[10px] font-bold uppercase ${getStatusBadge(
                             inv.status,
@@ -382,8 +312,8 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                         </span>
                       </td>
 
-                      <td className="p-4">
-                        <div className="flex items-center justify-center gap-1.5">
+                      <td data-label="Tindakan" className="p-4">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
                           <Link
                             href={`/inv/${inv.slug || inv.id}`}
                             target="_blank"
@@ -393,13 +323,17 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                             👁️ Lihat
                           </Link>
 
-                          <button
-                            onClick={() => handleSendWhatsapp(inv)}
-                            className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] border border-emerald-200 rounded-lg transition cursor-pointer"
-                            title="Hantar WhatsApp ke Pelanggan"
-                          >
-                            💬 Hantar
-                          </button>
+                          <ShareDocument
+                            kind="invoice"
+                            id={String(inv.id)}
+                            phone={inv.customers?.customer_phone}
+                            message={(url) => invoiceMessage(inv, url)}
+                          />
+                          <ShareDocument
+                            kind="receipt"
+                            id={String(inv.id)}
+                            phone={inv.customers?.customer_phone}
+                          />
 
                           <button
                             onClick={() => {
@@ -409,15 +343,7 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                             className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 rounded-lg transition cursor-pointer"
                             title="Kemaskini Status Bayaran"
                           >
-                            ⚙️ Status
-                          </button>
-
-                          <button
-                            onClick={() => handleDeleteInvoice(inv)}
-                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] border border-rose-200 rounded-lg transition cursor-pointer"
-                            title="Padam Invois"
-                          >
-                            🗑️ Padam
+                            Bayaran
                           </button>
                         </div>
                       </td>
@@ -433,45 +359,19 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
       {/* Modal Kemaskini Status */}
       {isStatusModalOpen && selectedInvoice && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-slate-100">
+          <div className="bg-white max-h-[90dvh] overflow-auto rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-slate-100">
             <h3 className="text-sm font-bold text-slate-900">
-              Kemaskini Status Invois #
+              Rekod bayaran invois #
               {selectedInvoice.invoice_number || selectedInvoice.id}
             </h3>
-            <p className="text-xs text-slate-500">
-              Pilih status pembayaran baharu untuk invois ini:
-            </p>
-
-            <div className="grid grid-cols-2 gap-2 pt-2">
-              <button
-                disabled={updatingStatus}
-                onClick={() => handleUpdateStatus("paid")}
-                className="p-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl font-bold text-xs transition cursor-pointer text-center"
-              >
-                ✅ Paid
-              </button>
-              <button
-                disabled={updatingStatus}
-                onClick={() => handleUpdateStatus("unpaid")}
-                className="p-3 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl font-bold text-xs transition cursor-pointer text-center"
-              >
-                ⏳ Unpaid
-              </button>
-              <button
-                disabled={updatingStatus}
-                onClick={() => handleUpdateStatus("partial")}
-                className="p-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl font-bold text-xs transition cursor-pointer text-center"
-              >
-                🔹 Partial
-              </button>
-              <button
-                disabled={updatingStatus}
-                onClick={() => handleUpdateStatus("cancelled")}
-                className="p-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs transition cursor-pointer text-center"
-              >
-                🚫 Cancelled
-              </button>
-            </div>
+            <Payments
+              invoice={String(selectedInvoice.id)}
+              refresh={() => {
+                setIsStatusModalOpen(false);
+                setSelectedInvoice(null);
+                void fetchInvoices();
+              }}
+            />
 
             <button
               onClick={() => {

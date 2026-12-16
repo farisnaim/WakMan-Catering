@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 import nodemailer from "nodemailer";
 import webpush from "web-push";
 import { sendTelegramGroupMessage } from "@/lib/telegram";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(
@@ -32,12 +30,15 @@ function getMalaysiaDateString(daysToAdd = 0): string {
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
-  const isProduction = process.env.NODE_ENV === "production";
-
-  if (isProduction && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (
+    !supabaseKey ||
+    !process.env.CRON_SECRET ||
+    authHeader !== `Bearer ${process.env.CRON_SECRET}`
+  ) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
+  const supabase = createClient(supabaseUrl, supabaseKey);
   try {
     const h0Date = getMalaysiaDateString(0);
     const h1Date = getMalaysiaDateString(1);
@@ -46,6 +47,7 @@ export async function GET(request: Request) {
     const { data: orders, error: ordersError } = await supabase
       .from("orders")
       .select("*")
+      .neq("status", "cancelled")
       .in("event_date", [h0Date, h1Date, h5Date]);
 
     if (ordersError) throw ordersError;
@@ -58,11 +60,16 @@ export async function GET(request: Request) {
       });
     }
 
+    const { error: runError } = await supabase
+      .from("wm_reminder_runs")
+      .insert({ day: h0Date });
+    if (runError?.code === "23505") return NextResponse.json({ skipped: true });
+    if (runError) throw runError;
     const customerIds = orders
       .map((order) => order.customer_id)
       .filter((id) => id !== null);
 
-    let customerMap: Record<number, { name: string; phone: string }> = {};
+    const customerMap: Record<number, { name: string; phone: string }> = {};
 
     if (customerIds.length > 0) {
       const { data: customers } = await supabase
@@ -84,7 +91,7 @@ export async function GET(request: Request) {
     const h1Orders = orders.filter((o) => o.event_date === h1Date);
     const h5Orders = orders.filter((o) => o.event_date === h5Date);
 
-    const notificationsToInsert: any[] = [];
+    const notificationsToInsert: Record<string, unknown>[] = [];
     let emailSummaryHtml = "";
     let telegramMessage = `🍗 <b>WAKMAN CATERING SMART REMINDER</b>\n📅 Tarikh: <code>${h0Date}</code>\n\n`;
 
@@ -183,8 +190,8 @@ export async function GET(request: Request) {
             { endpoint: sub.endpoint, keys: sub.keys },
             pushPayload,
           );
-        } catch (err: any) {
-          console.error("Gagal hantar push ke peranti:", sub.endpoint);
+        } catch {
+          console.error("Gagal hantar push ke peranti.");
         }
       }
     }
@@ -228,7 +235,8 @@ export async function GET(request: Request) {
         h5_count: h5Orders.length,
       },
     });
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught instanceof Error ? caught : new Error("Ralat sistem");
     console.error("Ralat Smart Cron Job:", err.message || err);
     return NextResponse.json({ error: err.message || err }, { status: 500 });
   }

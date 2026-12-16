@@ -1,6 +1,7 @@
 "use client";
+import EventOps from "@/components/admin/EventOps";
 
-import { useEffect, useState, use } from "react";
+import { useEffectEvent, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -18,12 +19,23 @@ export default function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = use(params);
+  const [expiry, setExpiry] = useState("");
   const orderId = resolvedParams.id;
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<{
+    id: number;
+    customers: Record<string, string> | null;
+    order_number?: string;
+    order_no?: string;
+    created_at?: string;
+    order_details?: string;
+    details?: string;
+    event_date?: string;
+    tarikh_majlis?: string;
+  } | null>(null);
   const [status, setStatus] = useState("pending");
 
   // State Itemize & Pricing
@@ -33,11 +45,7 @@ export default function OrderDetailPage({
     "Terima kasih atas tempahan anda. Sebarang pertanyaan sila hubungi pihak kami. Harga dan ketetapan quotation ini hanya terpakai untuk 30 hari sahaja dari tarikh sebut harga dikeluarkan.",
   );
 
-  useEffect(() => {
-    fetchOrderDetail();
-  }, [orderId]);
-
-  const fetchOrderDetail = async () => {
+  async function fetchOrderDetail() {
     setLoading(true);
 
     // Fetch order & customers secara terasing untuk mengelakkan ralat Foreign Key
@@ -78,13 +86,13 @@ export default function OrderDetailPage({
         if (typeof rawItems === "string") {
           try {
             parsed = JSON.parse(rawItems);
-          } catch (e) {
+          } catch {
             parsed = [];
           }
         }
         if (Array.isArray(parsed) && parsed.length > 0) {
           setItems(
-            parsed.map((it: any, idx: number) => ({
+            parsed.map((it, idx: number) => ({
               id: it.id || Date.now().toString() + idx,
               item_name: it.item_name || it.name || it.description || "",
               qty:
@@ -106,13 +114,14 @@ export default function OrderDetailPage({
         autoClassifyText(fullOrder.order_details);
       }
 
+      setExpiry(fullOrder.quotation_data?.expiry ?? "");
       if (fullOrder.quotation_data?.notes) {
         setNotes(fullOrder.quotation_data.notes);
       }
     }
 
     setLoading(false);
-  };
+  }
 
   const autoClassifyText = (text: string) => {
     const lines = text.split("\n").filter((l) => l.trim().length > 0);
@@ -139,7 +148,11 @@ export default function OrderDetailPage({
     ]);
   };
 
-  const updateItem = (id: string, field: keyof QuotationItem, value: any) => {
+  const updateItem = (
+    id: string,
+    field: keyof QuotationItem,
+    value: string | number,
+  ) => {
     setItems(
       items.map((item) =>
         item.id === id ? { ...item, [field]: value } : item,
@@ -171,12 +184,13 @@ export default function OrderDetailPage({
     }));
 
     const quotationPayload = {
+      expiry,
       items: cleanedItems,
       notes,
       total_price: totalCalc,
     };
 
-    const updatePayload: any = {
+    const updatePayload = {
       status: status,
       total_price: totalCalc,
       deposit_paid: depositPaid === "" ? 0 : Number(depositPaid),
@@ -197,6 +211,11 @@ export default function OrderDetailPage({
       alert("Ralat menyimpan: " + error.message);
     }
   };
+
+  const loadCurrent = useEffectEvent(fetchOrderDetail);
+  useEffect(() => {
+    void Promise.resolve().then(() => loadCurrent());
+  }, [orderId]);
 
   if (loading) {
     return (
@@ -235,11 +254,24 @@ export default function OrderDetailPage({
     "-";
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+    <div className="sm:p-6 max-w-5xl mx-auto space-y-8">
+      <label className="block text-sm">
+        Sebut harga sah sehingga
+        <input
+          type="date"
+          className="wm-field max-w-sm"
+          value={expiry}
+          onChange={(e) => setExpiry(e.target.value)}
+        />
+      </label>
+      <EventOps
+        onReserved={() => setStatus("processing")}
+        id={String(orderId)}
+        sales={Number(calculateSubtotal())}
+      />
+      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 pb-4">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-black text-slate-900">
               Tempahan #
               {order.order_number || order.order_no || `#ORD-${order.id}`}
@@ -263,7 +295,7 @@ export default function OrderDetailPage({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/orders"
             className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
@@ -322,7 +354,7 @@ export default function OrderDetailPage({
         {/* Kolom Kanan: Pembina Quotation */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
                   Itemisasi & Penetapan Harga (Quotation)

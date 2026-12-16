@@ -8,7 +8,7 @@ export default function QuickActionButton() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-6 right-6 z-40">
       {/* Menu Pilihan Pantas (Pop-up Menu) */}
       {isOpen && (
         <div className="mb-3 flex flex-col gap-2 items-end animate-in fade-in slide-in-from-bottom-3 duration-200">
@@ -47,10 +47,10 @@ export default function QuickActionButton() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-12 h-12 rounded-full overflow-hidden border-2 border-white shadow-xl flex items-center justify-center transition-transform duration-200 focus:outline-none ${
+        className={`w-12 h-12 rounded-full overflow-hidden border-2 border-slate-900 shadow-xl flex items-center justify-center transition-transform duration-200 focus:outline-none ${
           isOpen
             ? "bg-gray-800 rotate-45"
-            : "bg-amber-600 hover:scale-105 active:scale-95"
+            : "bg-amber-400 hover:scale-105 active:scale-95"
         }`}
         title="Tindakan Pantas"
       >

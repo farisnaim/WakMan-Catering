@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
+import { operator } from "@/lib/operator";
 
 export async function POST(request: Request) {
+  const supabase = await operator(request);
+  if (!supabase)
+    return NextResponse.json({ error: "Sila log masuk" }, { status: 401 });
   try {
     const subscription = await request.json();
 
@@ -32,7 +30,8 @@ export async function POST(request: Request) {
       success: true,
       message: "Peranti berjaya didaftarkan untuk Push Notification!",
     });
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught instanceof Error ? caught : new Error("Ralat sistem");
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

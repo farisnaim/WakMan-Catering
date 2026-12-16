@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import React, { useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -56,7 +57,8 @@ export default function WaiterApplicationPage() {
       if (error) throw error;
 
       setSubmitted(true);
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error(err);
       setErrorMsg("Ralat semasa menghantar borang. Sila cuba lagi.");
     } finally {
@@ -71,7 +73,9 @@ export default function WaiterApplicationPage() {
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-amber-500 flex items-center justify-center font-black text-slate-950 text-base">
-              <img
+              <Image
+                width={96}
+                height={96}
                 src="/favicon.svg"
                 alt="logo wakman"
                 className="w-7 h-7 object-contain"

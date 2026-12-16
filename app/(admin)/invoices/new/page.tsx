@@ -30,7 +30,7 @@ interface Order {
   deposit_amount?: number;
   total_price?: number;
   event_date?: string;
-  items_data?: any;
+  items_data?: unknown;
   customers?: Customer;
 }
 
@@ -62,7 +62,6 @@ export default function NewInvoicePage() {
     new Date().toISOString().split("T")[0],
   );
   const [paymentTerms, setPaymentTerms] = useState<number>(14);
-  const [dueDate, setDueDate] = useState("");
 
   // Items & Financials
   const [items, setItems] = useState<InvoiceItem[]>([
@@ -72,32 +71,11 @@ export default function NewInvoicePage() {
   const [depositAmount, setDepositAmount] = useState<number>(0);
   const [notes, setNotes] = useState("");
 
-  useEffect(() => {
-    loadInitialData();
-    generateInvoiceNumber();
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (invoiceDate) {
-      const date = new Date(invoiceDate);
-      date.setDate(date.getDate() + Number(paymentTerms));
-      const yyyy = date.getFullYear();
-      const mm = String(date.getMonth() + 1).padStart(2, "0");
-      const dd = String(date.getDate()).padStart(2, "0");
-      setDueDate(`${yyyy}-${mm}-${dd}`);
-    }
-  }, [invoiceDate, paymentTerms]);
+  const dueDate = invoiceDate
+    ? new Date(Date.parse(invoiceDate) + Number(paymentTerms) * 86400000)
+        .toISOString()
+        .slice(0, 10)
+    : "";
 
   // Ekstrak nama & telefon secara selamat
   const getCustName = (c?: Customer | null) =>
@@ -106,18 +84,18 @@ export default function NewInvoicePage() {
   const getCustPhone = (c?: Customer | null) => c?.customer_phone || "-";
 
   // Ekstrak barangan daripada JSONB
-  const parseOrderItems = (rawItems: any): InvoiceItem[] => {
+  const parseOrderItems = (rawItems: unknown): InvoiceItem[] => {
     if (!rawItems) return [];
     let parsed = rawItems;
     if (typeof rawItems === "string") {
       try {
         parsed = JSON.parse(rawItems);
-      } catch (e) {
+      } catch {
         return [];
       }
     }
     if (Array.isArray(parsed)) {
-      return parsed.map((it: any) => ({
+      return parsed.map((it) => ({
         item_name: it.item_name || it.description || "",
         qty: Number(it.qty || it.quantity || 1),
         unit_price: Number(it.unit_price || 0),
@@ -127,7 +105,7 @@ export default function NewInvoicePage() {
     return [];
   };
 
-  const loadInitialData = async () => {
+  async function loadInitialData() {
     try {
       const [custRes, ordRes] = await Promise.all([
         supabase.from("customers").select("*"),
@@ -142,7 +120,7 @@ export default function NewInvoicePage() {
       setCustomers(customerList);
 
       if (ordRes.data) {
-        const mergedOrders = ordRes.data.map((ord: any) => {
+        const mergedOrders = ordRes.data.map((ord) => {
           const matchedCust = customerList.find(
             (c) => String(c.id) === String(ord.customer_id),
           );
@@ -153,16 +131,17 @@ export default function NewInvoicePage() {
         });
         setOrders(mergedOrders);
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat memuatkan data:", err.message || err);
     }
-  };
+  }
 
-  const generateInvoiceNumber = () => {
+  function generateInvoiceNumber() {
     const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
-    const randomDigits = Math.floor(1000 + Math.random() * 9000);
+    const randomDigits = crypto.randomUUID().slice(0, 8).toUpperCase();
     setInvoiceNumber(`INV-${today}-${randomDigits}`);
-  };
+  }
 
   const handleOrderSelect = (orderIdStr: string) => {
     setSelectedOrderId(orderIdStr);
@@ -260,7 +239,7 @@ export default function NewInvoicePage() {
     }));
 
     // Generate slug rawak untuk capaian invois awam
-    const generatedSlug = `${invoiceNumber.toLowerCase()}-${Math.random().toString(36).substring(2, 7)}`;
+    const generatedSlug = `${invoiceNumber.toLowerCase()}-${crypto.randomUUID()}`;
 
     const invoicePayload = {
       invoice_number: invoiceNumber,
@@ -297,6 +276,22 @@ export default function NewInvoicePage() {
   const extractedOrderItems = activeOrder
     ? parseOrderItems(activeOrder.items_data)
     : [];
+
+  useEffect(() => {
+    void Promise.resolve().then(loadInitialData);
+    void Promise.resolve().then(generateInvoiceNumber);
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   return (
     <div className="max-w-7xl mx-auto p-4 md:p-6 space-y-6">

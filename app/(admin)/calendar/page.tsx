@@ -1,14 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { todayMY } from "@/lib/business.mjs";
 import dynamic from "next/dynamic";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 
 // Inisialisasi Supabase di luar komponen untuk mengelakkan re-creation setiap render
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
 
 // Import komponen kalendar secara dynamic tanpa SSR
 const CalendarClient = dynamic(() => import("@/components/CalendarClient"), {
@@ -27,7 +24,7 @@ interface OrderData {
   id: number;
   customer_id: number | null;
   event_date: string | null;
-  items_data: any;
+  items_data: unknown;
   order_number?: string | null;
   status?: string | null;
   total_price?: number | null;
@@ -38,6 +35,9 @@ interface OrderData {
 }
 
 export default function CalendarPage() {
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [reserved, setReserved] = useState<string[]>([]);
+  const [capacityMsg, setCapacityMsg] = useState("");
   const [ordersByDate, setOrdersByDate] = useState<{
     [date: string]: OrderData[];
   }>({});
@@ -49,14 +49,13 @@ export default function CalendarPage() {
     useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  async function fetchOrders() {
     setLoading(true);
 
-    const { data, error } = await supabase.from("orders").select(`
+    const { data, error } = await supabase
+      .from("orders")
+      .select(
+        `
         id,
         customer_id,
         event_date,
@@ -68,7 +67,9 @@ export default function CalendarPage() {
           customer_name,
           customer_phone
         )
-      `);
+      `,
+      )
+      .overrideTypes<OrderData[], { merge: false }>();
 
     if (error) {
       console.error("Ralat mengambil tempahan:", error.message, error.details);
@@ -76,9 +77,17 @@ export default function CalendarPage() {
       return;
     }
 
+    const [caps, slots] = await Promise.all([
+      supabase.from("wm_capacity").select("day,maximum"),
+      supabase.from("wm_reservations").select("order_key"),
+    ]);
+    setLimits(
+      Object.fromEntries((caps.data ?? []).map((c) => [c.day, c.maximum])),
+    );
+    setReserved((slots.data ?? []).map((r) => r.order_key));
     const grouped: { [date: string]: OrderData[] } = {};
-    (data || []).forEach((order: any) => {
-      if (order.event_date) {
+    (data || []).forEach((order: OrderData) => {
+      if (order.event_date && order.status !== "cancelled") {
         const dateStr = order.event_date.split("T")[0];
         if (!grouped[dateStr]) grouped[dateStr] = [];
         grouped[dateStr].push(order);
@@ -87,10 +96,10 @@ export default function CalendarPage() {
 
     setOrdersByDate(grouped);
     setLoading(false);
-  };
+  }
 
   // Fungsi susunan UI mesra pengguna untuk items_data
-  const renderItemsData = (items: any) => {
+  const renderItemsData = (items: unknown) => {
     if (!items) {
       return (
         <div className="py-3 text-center text-slate-400 italic text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
@@ -104,7 +113,7 @@ export default function CalendarPage() {
     if (typeof items === "string") {
       try {
         parsedItems = JSON.parse(items);
-      } catch (e) {
+      } catch {
         return (
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-700 font-medium leading-relaxed">
             {items}
@@ -120,7 +129,7 @@ export default function CalendarPage() {
 
       return (
         <div className="grid grid-cols-1 gap-2">
-          {parsedItems.map((item: any, i: number) => {
+          {parsedItems.map((item, i: number) => {
             const isObject = typeof item === "object" && item !== null;
             const name = isObject
               ? item.name ||
@@ -209,7 +218,7 @@ export default function CalendarPage() {
     return null;
   };
 
-  const renderDayCell = (dayInfo: any) => {
+  const renderDayCell = (dayInfo: { date: Date; dayNumberText: string }) => {
     const dateObj = dayInfo.date;
     const year = dateObj.getFullYear();
     const month = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -218,7 +227,14 @@ export default function CalendarPage() {
 
     const dayOrders = ordersByDate[dateStr] || [];
     const count = dayOrders.length;
-    const isFull = count >= MAX_DAILY_ORDERS;
+    const isFull =
+      dayOrders.filter(
+        (o) =>
+          reserved.includes(String(o.id)) ||
+          ["approved", "processing", "confirmed", "invoiced"].includes(
+            o.status ?? "",
+          ),
+      ).length >= (limits[dateStr] ?? MAX_DAILY_ORDERS);
 
     return (
       <div className="flex flex-col h-full justify-between p-1.5 overflow-hidden min-h-[85px] sm:min-h-[105px]">
@@ -235,7 +251,7 @@ export default function CalendarPage() {
               }`}
             >
               <span className="hidden sm:inline">
-                {isFull ? `PENUH (${count})` : `${count} Slot`}
+                {isFull ? `PENUH (${count})` : `${count} rekod`}
               </span>
               <span className="inline sm:hidden font-mono">{count}</span>
             </span>
@@ -296,13 +312,17 @@ export default function CalendarPage() {
     );
   };
 
-  const handleDateClick = (arg: any) => {
+  const handleDateClick = (arg: { dateStr: string }) => {
     const dayOrders = ordersByDate[arg.dateStr] || [];
     setSelectedDateModal({
       dateStr: arg.dateStr,
       orders: dayOrders,
     });
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchOrders);
+  }, []);
 
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
@@ -343,6 +363,70 @@ export default function CalendarPage() {
         </div>
       ) : (
         <div className="calendar-container">
+          <details className="mb-4">
+            <summary className="font-semibold cursor-pointer">
+              Tetapkan kapasiti harian
+            </summary>
+            <form
+              className="grid sm:grid-cols-2 gap-3 py-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const { error } = await supabase.from("wm_capacity").upsert({
+                  day: f.get("day"),
+                  maximum: Number(f.get("max")),
+                  max_guests: f.get("guests") || null,
+                });
+                setCapacityMsg(
+                  error ? "Gagal menyimpan." : "Kapasiti disimpan.",
+                );
+                if (!error) void fetchOrders();
+              }}
+            >
+              <label>
+                Tarikh
+                <input required className="wm-field" type="date" name="day" />
+              </label>
+              <label>
+                Had majlis
+                <input
+                  required
+                  type="number"
+                  className="wm-field"
+                  min="0"
+                  name="max"
+                  defaultValue="3"
+                />
+              </label>
+              <label>
+                Had tetamu (pilihan)
+                <input
+                  type="number"
+                  min="0"
+                  className="wm-field"
+                  name="guests"
+                />
+              </label>
+              <button className="wm-action">Simpan kapasiti</button>
+              <p role="status">{capacityMsg}</p>
+            </form>
+          </details>
+          <details open className="sm:hidden mb-6">
+            <summary className="font-bold py-3">Agenda akan datang</summary>
+            {Object.keys(ordersByDate)
+              .filter((d) => d >= todayMY())
+              .sort()
+              .slice(0, 10)
+              .map((d) => (
+                <button
+                  key={d}
+                  className="block w-full p-3 text-left border-b"
+                  onClick={() => handleDateClick({ dateStr: d })}
+                >
+                  {d} · {ordersByDate[d].length} majlis →
+                </button>
+              ))}
+          </details>
           <CalendarClient
             dateClick={handleDateClick}
             dayCellContent={renderDayCell}

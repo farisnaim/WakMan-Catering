@@ -1,237 +1,341 @@
 "use client";
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-
-interface CustomerProfile {
+import { rm } from "@/lib/business.mjs";
+type Invoice = {
   id: number;
-  customer_name: string;
-  customer_phone: string;
-  address1: string | null;
-  address2: string | null;
-}
-
-interface UserInvoice {
-  id: number;
+  slug: string;
   invoice_number: string;
-  invoice_date: string | null;
-  status: string;
   total_amount: number;
-  slug?: string;
-}
-
-export default function CustomerPortalPage() {
-  const [phoneSearch, setPhoneSearch] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [customer, setCustomer] = useState<CustomerProfile | null>(null);
-  const [invoices, setInvoices] = useState<UserInvoice[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
-
-  const handleSearchInvoice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phoneSearch.trim()) return;
-
-    setSearching(true);
-    setSearchError(null);
-    setCustomer(null);
-    setInvoices([]);
-    setHasSearched(true);
-
-    try {
-      const cleanedPhone = phoneSearch.trim();
-
-      const { data: customerData, error: custError } = await supabase
-        .from("customers")
-        .select("id, customer_name, customer_phone, address1, address2")
-        .ilike("customer_phone", `%${cleanedPhone}%`)
-        .maybeSingle();
-
-      if (custError) throw custError;
-
-      if (!customerData) {
-        setSearchError(
-          "Tiada rekod tempahan dijumpai untuk nombor telefon ini. Sila pastikan nombor telefon adalah betul.",
+  status: string;
+};
+type Quote = { id: number; event_date: string; total_price: number };
+type Records = { name: string; invoices: Invoice[]; quotes: Quote[] };
+export default function Portal() {
+  const [records, setRecords] = useState<Records>(),
+    [logged, setLogged] = useState(false),
+    [email, setEmail] = useState(""),
+    [mode, setMode] = useState<"login" | "signup" | "forgot" | "reset">(
+      "login",
+    ),
+    [show, setShow] = useState(false),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  useEffect(() => {
+    let revision = 0;
+    async function load(current: number) {
+      const { data: own, error } = await supabase.rpc("wm_customer");
+      if (current !== revision) return;
+      if (error || !own) {
+        setNotice(
+          "Tiada profil dipautkan. Hubungi Wak Man Catering untuk menyemak e-mel anda.",
         );
         return;
       }
-
-      setCustomer(customerData);
-
-      const { data: invoiceData, error: invError } = await supabase
-        .from("invoices")
-        .select("id, invoice_number, invoice_date, status, total_amount, slug")
-        .eq("customer_id", customerData.id)
-        .order("created_at", { ascending: false });
-
-      if (invError) throw invError;
-
-      setInvoices(invoiceData || []);
-    } catch (err: any) {
-      console.error("Ralat carian invois:", err);
-      setSearchError("Gagal membuat carian. Sila cuba sekali lagi.");
+      const [customer, invoices, quotes] = await Promise.all([
+        supabase
+          .from("customers")
+          .select("customer_name")
+          .eq("id", own)
+          .single(),
+        supabase
+          .from("invoices")
+          .select("id,slug,invoice_number,total_amount,status")
+          .eq("customer_id", own)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("orders")
+          .select("id,event_date,total_price")
+          .eq("customer_id", own)
+          .not("quotation_data", "is", null)
+          .order("created_at", { ascending: false }),
+      ]);
+      if (current !== revision) return;
+      if (customer.error || invoices.error || quotes.error) {
+        setNotice("Gagal memuatkan dokumen. Sila cuba lagi.");
+        return;
+      }
+      setRecords({
+        name: customer.data.customer_name,
+        invoices: invoices.data,
+        quotes: quotes.data,
+      });
+    }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") return;
+      const current = ++revision;
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("reset");
+        setShow(false);
+        setRecords(undefined);
+        setLogged(false);
+        setNotice("");
+        return;
+      }
+      if (!session) setMode((old) => (old === "reset" ? "login" : old));
+      setLogged(!!session);
+      setRecords(undefined);
+      if (session) {
+        setNotice("");
+        setTimeout(() => {
+          if (current === revision) void load(current);
+        }, 0);
+      }
+    });
+    return () => {
+      revision++;
+      subscription.unsubscribe();
+    };
+  }, []);
+  function switchMode(next: typeof mode) {
+    setMode(next);
+    setShow(false);
+    setNotice("");
+  }
+  const title = {
+    login: "Log masuk",
+    signup: "Daftar akaun",
+    forgot: "Hantar pautan tetapan semula",
+    reset: "Simpan kata laluan baharu",
+  }[mode];
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const password = String(
+      new FormData(e.currentTarget).get("password") ?? "",
+    );
+    const address = email.trim().toLowerCase();
+    const redirectTo = location.origin + "/portal-pelanggan";
+    setBusy(true);
+    setNotice("");
+    try {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(address, {
+          redirectTo,
+        });
+        setNotice(
+          error
+            ? "Permintaan gagal. Cuba lagi kemudian."
+            : "Jika akaun anda berdaftar, semak e-mel untuk menetapkan kata laluan.",
+        );
+        return;
+      }
+      if (mode === "reset" || mode === "signup") {
+        if (Array.from(password).length < 8) {
+          setNotice("Gunakan sekurang-kurangnya 8 aksara.");
+          return;
+        }
+        if (mode === "reset") {
+          const { error } = await supabase.auth.updateUser({ password });
+          if (error) {
+            setNotice(
+              "Gagal menyimpan kata laluan. Cuba kata laluan baharu atau minta pautan lain.",
+            );
+            return;
+          }
+          await supabase.auth.signOut({ scope: "local" });
+          switchMode("login");
+          setNotice("Kata laluan disimpan. Sila log masuk semula.");
+          return;
+        }
+        const { data, error } = await supabase.auth.signUp({
+          email: address,
+          password,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (error)
+          setNotice(
+            "Pendaftaran gagal. Semak e-mel dan kata laluan atau cuba lagi kemudian.",
+          );
+        else if (!data.session) {
+          switchMode("login");
+          setNotice(
+            "Semak e-mel untuk mengesahkan akaun. Jika sudah berdaftar, log masuk atau pilih Lupa kata laluan.",
+          );
+        }
+        return;
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: address,
+        password,
+      });
+      if (error)
+        setNotice(
+          error.code === "email_not_confirmed"
+            ? "Sahkan e-mel anda sebelum log masuk."
+            : "E-mel atau kata laluan salah. Sila cuba lagi.",
+        );
+    } catch {
+      setNotice("Sambungan gagal. Sila cuba lagi.");
     } finally {
-      setSearching(false);
+      setBusy(false);
     }
-  };
-
-  const formatRM = (val: number) => {
-    return new Intl.NumberFormat("ms-MY", {
-      style: "currency",
-      currency: "MYR",
-    }).format(val || 0);
-  };
-
-  const getStatusBadge = (st: string) => {
-    switch (st?.toLowerCase()) {
-      case "paid":
-        return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
-      case "partial":
-      case "partially_paid":
-        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
-      default:
-        return "bg-amber-500/10 text-amber-400 border-amber-500/20";
-    }
-  };
-
+  }
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-10 space-y-8">
-      {/* HEADER SECTION */}
-      <div className="text-center space-y-3">
-        <span className="text-xs font-bold uppercase tracking-widest text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
-          Portal Pelanggan
-        </span>
-        <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-          Semakan Invois & Rekod Tempahan
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-          Masukkan nombor telefon yang didaftarkan semasa membuat tempahan untuk
-          melihat senarai invois dan status bayaran anda.
-        </p>
-      </div>
-
-      {/* SEARCH CARD */}
-      <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8">
-        <form
-          onSubmit={handleSearchInvoice}
-          className="max-w-md mx-auto space-y-3"
-        >
-          <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
-            Nombor Telefon Pelanggan
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              required
-              placeholder="Contoh: 0199147010"
-              value={phoneSearch}
-              onChange={(e) => setPhoneSearch(e.target.value)}
-              className="w-full px-4 py-3 bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-2xl text-xs font-mono font-bold text-white focus:outline-none placeholder:text-slate-600 transition"
-            />
-            <button
-              type="submit"
-              disabled={searching}
-              className="px-6 py-3 bg-amber-500 hover:bg-amber-400 disabled:bg-amber-500/50 text-slate-950 font-bold text-xs rounded-2xl shadow-md shadow-amber-500/10 shrink-0 transition"
-            >
-              {searching ? "Cari..." : "Cari Invois"}
-            </button>
-          </div>
-        </form>
-
-        {searchError && (
-          <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-xs text-rose-400 text-center font-medium">
-            {searchError}
-          </div>
-        )}
-
-        {customer && (
-          <div className="space-y-6 pt-4 border-t border-slate-800/80">
-            <div className="bg-slate-950 p-5 rounded-2xl border border-slate-800/80 space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
-                Profil Pelanggan
-              </span>
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
-                <div>
-                  <h3 className="text-base font-bold text-white">
-                    {customer.customer_name}
-                  </h3>
-                  <p className="text-xs font-mono text-slate-400">
-                    {customer.customer_phone}
-                  </p>
+    <main className="max-w-2xl mx-auto p-5 sm:p-10 space-y-6">
+      <p className="text-amber-400 tracking-widest text-xs font-bold">
+        PORTAL PELANGGAN
+      </p>
+      <h1 className="font-black text-3xl">Sebut harga, invois & resit</h1>
+      {notice && <p role="status">{notice}</p>}
+      {logged && mode !== "reset" ? (
+        <>
+          <button
+            className="wm-action"
+            onClick={async () => {
+              await supabase.auth.signOut({ scope: "local" });
+              setNotice("");
+              switchMode("login");
+            }}
+          >
+            Log keluar
+          </button>
+          {records && (
+            <div className="space-y-4">
+              <h2 className="font-bold text-xl">{records.name}</h2>
+              <h3>Sebut harga ({records.quotes.length})</h3>
+              {records.quotes.map((q) => (
+                <Link
+                  key={q.id}
+                  className="block bg-slate-900 rounded-2xl p-5 break-words"
+                  href={"/quote/" + q.id}
+                >
+                  #{q.id} · {q.event_date} · {rm(q.total_price * 100)} →
+                </Link>
+              ))}
+              <h3>Invois & resit ({records.invoices.length})</h3>
+              {records.invoices.map((i) => (
+                <Link
+                  key={i.id}
+                  className="block bg-slate-900 rounded-2xl p-5 break-words"
+                  href={"/inv/" + encodeURIComponent(i.slug || i.id)}
+                >
+                  {i.invoice_number} · {rm(i.total_amount * 100)} · {i.status}
+                  <span className="block text-amber-300 mt-2">
+                    Lihat invois & transaksi disahkan →
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <form
+            key={mode}
+            onSubmit={submit}
+            className="p-5 sm:p-7 bg-slate-900 text-white border border-slate-700 rounded-3xl space-y-4"
+          >
+            <h2 className="text-xl font-bold">{title}</h2>
+            {mode === "forgot" && (
+              <p>
+                Pernah menggunakan kod e-mel? Masukkan e-mel yang sama untuk
+                menetapkan kata laluan.
+              </p>
+            )}
+            {mode !== "reset" && (
+              <label className="block">
+                E-mel yang didaftarkan dengan Wak Man
+                <input
+                  className="wm-field mt-2"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+            )}
+            {mode !== "forgot" && (
+              <div>
+                <div className="flex justify-between gap-2">
+                  <label htmlFor="customer-password">
+                    {mode === "reset" ? "Kata laluan baharu" : "Kata laluan"}
+                  </label>
+                  <button
+                    type="button"
+                    className="text-sm text-amber-300"
+                    aria-controls="customer-password"
+                    onClick={() => setShow(!show)}
+                  >
+                    {show ? "Sembunyikan" : "Tunjukkan"}
+                  </button>
                 </div>
-                {(customer.address1 || customer.address2) && (
-                  <p className="text-xs text-slate-400 max-w-xs sm:text-right">
-                    {customer.address1}
-                    {customer.address2 ? `, ${customer.address2}` : ""}
+                <input
+                  id="customer-password"
+                  name="password"
+                  className="wm-field mt-2"
+                  required
+                  type={show ? "text" : "password"}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  minLength={mode === "login" ? undefined : 8}
+                />
+                {mode !== "login" && (
+                  <p className="mt-2 text-sm text-slate-300">
+                    Sekurang-kurangnya 8 aksara. Sebarang gabungan aksara
+                    dibenarkan.
                   </p>
                 )}
               </div>
-            </div>
-
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Senarai Invois ({invoices.length})
-              </h4>
-
-              {invoices.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-6 bg-slate-950 rounded-2xl border border-slate-800/50">
-                  Tiada invois dijumpai untuk akaun ini.
-                </p>
+            )}
+            <button className="wm-action w-full" disabled={busy}>
+              {busy ? "Sila tunggu…" : title}
+            </button>
+            <div className="flex flex-wrap justify-between gap-3 text-amber-300 text-sm">
+              {mode === "login" ? (
+                <>
+                  <button
+                    disabled={busy}
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                  >
+                    Daftar akaun
+                  </button>
+                  <button
+                    disabled={busy}
+                    type="button"
+                    onClick={() => switchMode("forgot")}
+                  >
+                    Lupa kata laluan?
+                  </button>
+                </>
               ) : (
-                <div className="overflow-x-auto border border-slate-800 rounded-2xl bg-slate-950">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-slate-400 font-bold uppercase text-[10px]">
-                        <th className="p-4">No. Invois</th>
-                        <th className="p-4">Tarikh</th>
-                        <th className="p-4">Status</th>
-                        <th className="p-4 text-right">Jumlah</th>
-                        <th className="p-4 text-center">Tindakan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                      {invoices.map((inv) => (
-                        <tr
-                          key={inv.id}
-                          className="hover:bg-slate-900/50 transition"
-                        >
-                          <td className="p-4 font-mono font-bold text-amber-400">
-                            {inv.invoice_number}
-                          </td>
-                          <td className="p-4 text-slate-400">
-                            {inv.invoice_date || "-"}
-                          </td>
-                          <td className="p-4">
-                            <span
-                              className={`px-2.5 py-0.5 border rounded-full text-[10px] font-bold uppercase ${getStatusBadge(
-                                inv.status,
-                              )}`}
-                            >
-                              {inv.status}
-                            </span>
-                          </td>
-                          <td className="p-4 text-right font-mono font-bold text-white">
-                            {formatRM(Number(inv.total_amount))}
-                          </td>
-                          <td className="p-4 text-center">
-                            <Link
-                              href={`/inv/${inv.slug || inv.invoice_number}`}
-                              className="inline-block px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-slate-950 border border-amber-500/20 font-bold text-[11px] rounded-xl transition"
-                            >
-                              Lihat →
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <button
+                  disabled={busy}
+                  type="button"
+                  onClick={async () => {
+                    if (mode === "reset")
+                      await supabase.auth.signOut({ scope: "local" });
+                    switchMode("login");
+                  }}
+                >
+                  Kembali ke log masuk
+                </button>
               )}
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+          </form>
+          <section className="rounded-2xl border border-amber-300/30 p-5 space-y-2">
+            <h2 className="font-bold text-amber-300">Pelanggan tetamu</h2>
+            <p>
+              Buka pautan peribadi yang diberikan oleh Wak Man Catering untuk
+              melihat dokumen tanpa mendaftar atau log masuk. Pautan sah selama
+              7 hari. Jangan kongsi pautan anda.
+            </p>
+            <a
+              className="inline-block underline"
+              href="https://wa.me/60199147010"
+            >
+              Minta pautan melalui WhatsApp
+            </a>
+          </section>
+        </>
+      )}
+    </main>
   );
 }

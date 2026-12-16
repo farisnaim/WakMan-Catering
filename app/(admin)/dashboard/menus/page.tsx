@@ -1,9 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+import Extras, { type Extra } from "@/components/admin/Extras";
 interface MenuPackage {
+  wm_extras?: Extra[];
   id: number;
   name: string;
   description: string | null;
@@ -32,7 +35,10 @@ function PackageImagePreview({
           Pratonton gambar {index + 1} tidak dapat dipaparkan. Semak URL ini.
         </div>
       ) : (
-        <img
+        <Image
+          width={960}
+          height={540}
+          unoptimized
           src={src}
           alt={`Pratonton gambar pakej ${index + 1}`}
           className="aspect-video w-full bg-slate-200 object-contain"
@@ -77,11 +83,7 @@ export default function AdminMenuPage() {
     .map((url) => url.trim())
     .filter(Boolean);
 
-  useEffect(() => {
-    fetchPackages();
-  }, []);
-
-  const fetchPackages = async () => {
+  async function fetchPackages() {
     try {
       const { data, error } = await supabase
         .from("menu_packages")
@@ -95,7 +97,7 @@ export default function AdminMenuPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleEdit = (pkg: MenuPackage) => {
     setUploadedSinceSave(0);
@@ -275,12 +277,16 @@ export default function AdminMenuPage() {
       if (editingId === pkg.id) {
         resetForm();
       }
-      fetchPackages();
+      void Promise.resolve().then(fetchPackages);
     } catch (err) {
       console.error("Ralat memadam pakej menu:", err);
       alert("Gagal memadam pakej menu.");
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchPackages);
+  }, []);
 
   return (
     <div className="p-6 space-y-8">
@@ -540,6 +546,7 @@ export default function AdminMenuPage() {
                       RM {pkg.price_per_pax.toFixed(2)} / pax (Min.{" "}
                       {pkg.minimum_pax} pax)
                     </p>
+                    <Extras id={pkg.id} initial={pkg.wm_extras ?? []} />
                     {pkg.description && (
                       <p className="text-xs text-slate-500">
                         {pkg.description}

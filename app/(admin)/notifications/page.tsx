@@ -1,22 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
-import Link from "next/link";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
+import { supabase } from "@/lib/supabase";
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<
+    {
+      id: number;
+      type: string;
+      message: string;
+      created_at: string;
+      order_id: number;
+      title: string;
+      is_read: boolean;
+    }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
   const [searchTerm, setSearchTerm] = useState("");
 
   // Ambil semua notifikasi dari Supabase
-  const fetchAllNotifications = async () => {
+  async function fetchAllNotifications() {
     setLoading(true);
     const { data, error } = await supabase
       .from("notifications")
@@ -27,27 +31,7 @@ export default function NotificationsPage() {
       setNotifications(data);
     }
     setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchAllNotifications();
-
-    // Realtime Listener untuk mengemas kini senarai sejarah secara automatik
-    const channel = supabase
-      .channel("realtime-notifications-history")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications" },
-        () => {
-          fetchAllNotifications();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  }
 
   // Tanda Notifikasi Spesifik Sebagai Dibaca
   const markAsRead = async (id: number) => {
@@ -88,6 +72,26 @@ export default function NotificationsPage() {
 
     return matchesFilter && matchesSearch;
   });
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchAllNotifications);
+
+    // Realtime Listener untuk mengemas kini senarai sejarah secara automatik
+    const channel = supabase
+      .channel("realtime-notifications-history")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notifications" },
+        () => {
+          void Promise.resolve().then(fetchAllNotifications);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   return (
     <div style={{ padding: "24px", maxWidth: "900px", margin: "0 auto" }}>

@@ -1,20 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
-);
-
 export default function NotificationBell() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<
+    {
+      id: number;
+      type: string;
+      message: string;
+      created_at: string;
+      order_id: number;
+      title: string;
+      is_read: boolean;
+    }[]
+  >([]);
   const [isOpen, setIsOpen] = useState(false);
 
   // Ambil notifikasi khas untuk HARI INI sahaja
-  const fetchTodayNotifications = async () => {
+  async function fetchTodayNotifications() {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
@@ -31,10 +36,10 @@ export default function NotificationBell() {
     if (!error && data) {
       setNotifications(data);
     }
-  };
+  }
 
   useEffect(() => {
-    fetchTodayNotifications();
+    void Promise.resolve().then(fetchTodayNotifications);
 
     // Setup Supabase Realtime Listener untuk Notifikasi Baharu
     const channel = supabase
@@ -43,7 +48,7 @@ export default function NotificationBell() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications" },
         (payload) => {
-          const newNotif = payload.new;
+          const newNotif = payload.new as (typeof notifications)[number];
           const createdDate = new Date(newNotif.created_at);
           const today = new Date();
 
@@ -57,7 +62,7 @@ export default function NotificationBell() {
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "notifications" },
         (payload) => {
-          const updatedNotif = payload.new;
+          const updatedNotif = payload.new as (typeof notifications)[number];
           setNotifications((prev) =>
             prev.map((n) => (n.id === updatedNotif.id ? updatedNotif : n)),
           );
@@ -83,10 +88,11 @@ export default function NotificationBell() {
     <div style={{ position: "relative", display: "inline-block" }}>
       {/* Butang Loceng Navbar */}
       <button
+        aria-label="Notifikasi"
         onClick={() => setIsOpen(!isOpen)}
         style={{
           position: "relative",
-          background: "#f1f5f9",
+          background: "#20374e",
           border: "none",
           padding: "8px 12px",
           borderRadius: "50%",

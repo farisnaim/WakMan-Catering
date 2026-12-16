@@ -1,0 +1,105 @@
+/* All palette overrides stay within the authenticated workspace and its sign-in screen. */
+.wm-admin {
+  --ink: #10243a;
+  --brass: #edbb59;
+  --canvas: #f7f6f1;
+  --color-slate-50: #f8f8f5;
+  --color-slate-100: #f0f1ed;
+  --color-slate-200: #dfe3e1;
+  --color-slate-300: #c3cdcf;
+  --color-slate-400: #647689;
+  --color-slate-500: #526577;
+  --color-slate-600: #43566b;
+  --color-slate-700: #30465b;
+  --color-slate-800: #20374e;
+  --color-slate-900: #142c44;
+  --color-slate-950: #0c2035;
+  --color-blue-50: #edf3f7;
+  --color-blue-100: #dce8f0;
+  --color-blue-200: #b2cedd;
+  --color-blue-300: #8fb5ca;
+  --color-blue-400: #578aab;
+  --color-blue-500: #365f80;
+  --color-blue-600: #224c6a;
+  --color-blue-700: #173a56;
+  --color-blue-800: #112f49;
+  --color-blue-900: #0c2035;
+  --color-amber-300: #f7d58a;
+  --color-amber-400: var(--brass);
+  --color-amber-600: #94600c;
+  --color-indigo-600: #224c6a;
+  --color-indigo-700: #173a56;
+  --fc-button-bg-color: var(--ink);
+  --fc-button-border-color: var(--ink);
+  --fc-button-active-bg-color: #365f80;
+  --fc-today-bg-color: #fdf3d9;
+  color: var(--ink);
+  background: var(--canvas);
+  min-height: 100dvh;
+  color-scheme: light;
+}
+.wm-admin .wm-action {
+  background: var(--brass);
+  color: #0a2035;
+  box-shadow: inset 0 0 0 1px #8b570d22;
+  transition: background 0.15s;
+}
+.wm-admin .wm-action:enabled:hover,
+.wm-admin a.wm-action:hover {
+  background: #f7ce80;
+}
+.wm-admin .wm-field {
+  border-color: #bdc9d0;
+  margin-top: 0.35rem;
+}
+.wm-admin :focus-visible {
+  outline-color: #b97c18 !important;
+}
+.wm-admin :is(.bg-slate-900, .bg-slate-950) :focus-visible {
+  outline-color: #f7d58a !important;
+}
+.wm-admin main :is(article, div, section).bg-white.rounded-2xl {
+  box-shadow:
+    0 2px 5px #10243a05,
+    0 8px 24px #10243a04;
+}
+.wm-admin .wm-login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: linear-gradient(165deg, var(--ink) 0 42%, var(--canvas) 42%);
+}
+.wm-admin .wm-login form {
+  width: min(100%, 25rem);
+  min-width: 0;
+  background: white;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border-radius: 1.5rem;
+  border-top: 4px solid var(--brass);
+  box-shadow: 0 15px 60px #071a3030;
+}
+.wm-admin .wm-login label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.wm-admin .wm-login input {
+  font-weight: 400;
+}
+.wm-admin .wm-login [role="alert"] {
+  color: #923b24;
+  font-size: 0.875rem;
+}
+.wm-admin .wm-login button[type="button"] {
+  color: #224c6a;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.wm-admin .wm-login a {
+  color: #526577;
+  font-size: 0.875rem;
+}
+.wm-admin .wm-login :is(a, button[type="button"]):hover {
+  text-decoration: underline;
+}

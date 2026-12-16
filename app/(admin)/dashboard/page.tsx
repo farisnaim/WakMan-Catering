@@ -1,6 +1,8 @@
 "use client";
+import Monthly from "@/components/admin/Monthly";
+import Requests from "@/components/admin/Requests";
 
-import { useEffect, useState } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import PushNotificationManager from "@/components/PushNotificationManager";
@@ -52,35 +54,12 @@ export default function DashboardPage() {
   const [recentInvoices, setRecentInvoices] = useState<RecentInvoice[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchDashboardData();
-
-    // Langganan kemaskini masa nyata Supabase (Realtime)
-    const channel = supabase
-      .channel("dashboard-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "invoices" },
-        () => {
-          fetchDashboardData();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "orders" },
-        () => {
-          fetchDashboardData();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
   // Fungsi mengira baki terhutang berdasarkan status
-  const calculateBalanceDue = (inv: any): number => {
+  const calculateBalanceDue = (inv: {
+    status?: string;
+    balance_due?: number | null;
+    total_amount?: number;
+  }): number => {
     const status = (inv.status || "unpaid").toLowerCase();
 
     if (status === "paid") {
@@ -104,7 +83,7 @@ export default function DashboardPage() {
       : 0;
   };
 
-  const fetchDashboardData = async () => {
+  async function fetchDashboardData() {
     setLoading(true);
     try {
       // 1. Dapatkan Senarai Pelanggan
@@ -177,7 +156,7 @@ export default function DashboardPage() {
       if (ordersData) {
         const formattedOrders: RecentOrder[] = ordersData
           .slice(0, 5)
-          .map((ord: any) => ({
+          .map((ord) => ({
             id: ord.id,
             event_date: ord.event_date,
             status: ord.status || "pending",
@@ -192,7 +171,7 @@ export default function DashboardPage() {
       if (invoicesData) {
         const formattedInvoices: RecentInvoice[] = invoicesData
           .slice(0, 5)
-          .map((inv: any) => ({
+          .map((inv) => ({
             id: inv.id,
             invoice_number: inv.invoice_number || `#INV-${inv.id}`,
             total_amount: Number(inv.total_amount) || 0,
@@ -203,12 +182,13 @@ export default function DashboardPage() {
           }));
         setRecentInvoices(formattedInvoices);
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat memuatkan data papan pemuka:", err.message || err);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const formatRM = (val: number) => {
     return new Intl.NumberFormat("ms-MY", {
@@ -238,6 +218,34 @@ export default function DashboardPage() {
     }
   };
 
+  const loadCurrent = useEffectEvent(fetchDashboardData);
+  useEffect(() => {
+    void Promise.resolve().then(() => loadCurrent());
+
+    // Langganan kemaskini masa nyata Supabase (Realtime)
+    const channel = supabase
+      .channel("dashboard-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "invoices" },
+        () => {
+          void Promise.resolve().then(() => loadCurrent());
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders" },
+        () => {
+          void Promise.resolve().then(() => loadCurrent());
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   if (loading) {
     return (
       <div className="p-6 text-center text-xs text-slate-400 py-20">
@@ -247,7 +255,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="p-6 space-y-8">
+    <div className="sm:p-6 space-y-8">
       {/* Tajuk Utama */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -258,18 +266,16 @@ export default function DashboardPage() {
             Ringkasan prestasi perniagaan, tempahan, dan status invois.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <PushNotificationManager />
-          <Link
-            href="/orders/new"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
-          >
+          <Link href="/orders/new" className="wm-action text-sm">
             + Tempahan Baharu
           </Link>
         </div>
       </div>
 
-      {/* Kad Statistik Ringkasan */}
+      <Requests />
+      <Monthly />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* Jumlah Hasil Jualan (Orders) */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">

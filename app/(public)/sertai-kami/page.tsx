@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -16,11 +17,7 @@ export default function SertaiKamiPage() {
   const [settings, setSettings] = useState<WaiterSettings | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  const fetchSettings = async () => {
+  async function fetchSettings() {
     try {
       const { data, error } = await supabase
         .from("waiter_page_settings")
@@ -35,7 +32,7 @@ export default function SertaiKamiPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const defaultBenefits = [
     "Elaun harian & pembayaran yang kompetitif",
@@ -53,6 +50,11 @@ export default function SertaiKamiPage() {
       ? settings.gallery_images
       : [];
 
+  useEffect(() => {
+    void Promise.resolve().then(fetchSettings);
+  }, []);
+
+  if (loading) return <p className="p-8 text-center">Memuatkan…</p>;
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 space-y-12">
       {/* HEADER SECTION */}
@@ -72,7 +74,16 @@ export default function SertaiKamiPage() {
       {/* BANNER / IMAGE CONTAINER */}
       {settings?.banner_image && (
         <div className="w-full h-64 sm:h-80 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
-          <img
+          <Image
+            width={1200}
+            height={800}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            unoptimized={
+              !String(settings.banner_image).startsWith(
+                (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
+                  "/storage/v1/object/public/",
+              )
+            }
             src={settings.banner_image}
             alt="Pramusaji Banner"
             className="w-full h-full object-cover"
@@ -114,7 +125,16 @@ export default function SertaiKamiPage() {
                 key={idx}
                 className="aspect-square rounded-2xl overflow-hidden border border-slate-800"
               >
-                <img
+                <Image
+                  width={1200}
+                  height={800}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  unoptimized={
+                    !String(imgUrl).startsWith(
+                      (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
+                        "/storage/v1/object/public/",
+                    )
+                  }
                   src={imgUrl}
                   alt={`Galeri Krew ${idx + 1}`}
                   className="w-full h-full object-cover hover:scale-105 transition duration-300"

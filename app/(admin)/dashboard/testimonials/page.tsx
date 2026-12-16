@@ -18,11 +18,7 @@ export default function AdminTestimoniPage() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchTestimonials();
-  }, []);
-
-  const fetchTestimonials = async () => {
+  async function fetchTestimonials() {
     try {
       const { data, error } = await supabase
         .from("testimonials")
@@ -36,7 +32,7 @@ export default function AdminTestimoniPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleToggleApprove = async (id: number, currentStatus: boolean) => {
     try {
@@ -46,7 +42,7 @@ export default function AdminTestimoniPage() {
         .eq("id", id);
 
       if (error) throw error;
-      fetchTestimonials();
+      void Promise.resolve().then(fetchTestimonials);
     } catch (err) {
       console.error("Ralat mengemaskini status testimoni:", err);
       alert("Gagal mengemaskini status.");
@@ -62,7 +58,7 @@ export default function AdminTestimoniPage() {
         .delete()
         .eq("id", id);
       if (error) throw error;
-      fetchTestimonials();
+      void Promise.resolve().then(fetchTestimonials);
     } catch (err) {
       console.error("Ralat memadam testimoni:", err);
       alert("Gagal memadam ulasan.");
@@ -72,6 +68,10 @@ export default function AdminTestimoniPage() {
   const renderStars = (count: number) => {
     return "★".repeat(count) + "☆".repeat(5 - count);
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchTestimonials);
+  }, []);
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 p-6">
@@ -118,7 +118,7 @@ export default function AdminTestimoniPage() {
                 </div>
 
                 <p className="text-xs text-slate-600 italic leading-relaxed">
-                  "{t.comment}"
+                  “{t.comment}”
                 </p>
 
                 <div className="pt-2">

@@ -1,23 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-
-interface WaiterSettings {
-  id?: number;
-  banner_image: string | null;
-  title: string | null;
-  description: string | null;
-  benefits: string[] | null;
-  gallery_images: string[] | null;
-}
 
 export default function AdminTetapanPramusajiPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
-  const [deletingPath, setDeletingPath] = useState<string | null>(null);
+  const [, setDeletingPath] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<number | null>(null);
 
   // Form State
@@ -27,11 +19,7 @@ export default function AdminTetapanPramusajiPage() {
   const [benefitsText, setBenefitsText] = useState("");
   const [galleryText, setGalleryText] = useState("");
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
-
-  const fetchSettings = async () => {
+  async function fetchSettings() {
     try {
       const { data, error } = await supabase
         .from("waiter_page_settings")
@@ -56,7 +44,7 @@ export default function AdminTetapanPramusajiPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   // Fungsi pembantu mengekstrak file path dari URL Supabase Storage
   const extractFilePath = (url: string) => {
@@ -250,7 +238,7 @@ export default function AdminTetapanPramusajiPage() {
       }
 
       alert("Tetapan halaman pramusaji berjaya dikemaskini!");
-      fetchSettings();
+      void Promise.resolve().then(fetchSettings);
     } catch (err) {
       console.error("Ralat mengemaskini tetapan pramusaji:", err);
       alert("Gagal menyimpan tetapan.");
@@ -263,6 +251,10 @@ export default function AdminTetapanPramusajiPage() {
     .split("\n")
     .map((u) => u.trim())
     .filter(Boolean);
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchSettings);
+  }, []);
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 p-6">
@@ -323,7 +315,10 @@ export default function AdminTetapanPramusajiPage() {
             {/* Preview Banner jika wujud */}
             {bannerImage && (
               <div className="relative group rounded-2xl overflow-hidden border border-slate-200 max-h-56 bg-slate-100 flex items-center justify-center">
-                <img
+                <Image
+                  width={960}
+                  height={540}
+                  unoptimized
                   src={bannerImage}
                   alt="Banner Preview"
                   className="w-full h-48 object-cover"
@@ -400,7 +395,10 @@ export default function AdminTetapanPramusajiPage() {
                     key={idx}
                     className="relative group aspect-video rounded-xl overflow-hidden border border-slate-200 bg-slate-200"
                   >
-                    <img
+                    <Image
+                      width={960}
+                      height={540}
+                      unoptimized
                       src={url}
                       alt={`Galeri ${idx + 1}`}
                       className="w-full h-full object-cover"

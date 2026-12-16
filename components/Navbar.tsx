@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMobileMenuOpen(false);
+        toggle.current?.focus();
+      }
+    }
+    if (mobileMenuOpen) document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [mobileMenuOpen]);
   const pathname = usePathname();
 
   const whatsappNumber = "60199147010";
   const defaultGreeting = encodeURIComponent(
-    "Assalammualaikum Wakman Catering, saya berminat untuk bertanyakan maklumat berkaitan pakej tempahan catering.",
+    "Assalamualaikum Wakman Catering, saya berminat untuk bertanyakan maklumat berkaitan pakej tempahan catering.",
   );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${defaultGreeting}`;
 
@@ -34,7 +46,9 @@ export default function Navbar() {
         {/* LOGO & BRANDING */}
         <Link href="/" className="flex items-center gap-3 group">
           <div className="w-10 h-10 rounded-2xl bg-[#FEFEFA] flex items-center justify-center font-black text-slate-950 text-xl shadow-lg shadow-amber-500/20 transition group-hover:scale-105">
-            <img
+            <Image
+              width={96}
+              height={96}
               src="/favicon.svg"
               alt="logo wakman catering"
               className="w-12 h-12 object-contain"
@@ -51,7 +65,7 @@ export default function Navbar() {
         </Link>
 
         {/* NAVIGATION LINKS (DESKTOP) */}
-        <nav className="hidden md:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80">
+        <nav className="hidden lg:flex items-center gap-1 bg-slate-900/60 p-1.5 rounded-2xl border border-slate-800/80">
           {navLinks.map((link) => {
             const active = isActive(link.href);
             return (
@@ -89,11 +103,13 @@ export default function Navbar() {
         </div>
 
         {/* HAMBURGER BUTTON (MOBILE) */}
-        <div className="flex md:hidden items-center gap-2">
+        <div className="flex lg:hidden items-center gap-2">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2.5 text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-xl transition focus:outline-none"
-            aria-label="Toggle Navigation"
+            className="p-3 text-slate-300 hover:text-white bg-slate-900 border border-slate-800 rounded-xl transition focus:outline-none"
+            ref={toggle}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Menu utama"
           >
             {mobileMenuOpen ? (
               <svg
@@ -130,7 +146,7 @@ export default function Navbar() {
 
       {/* MOBILE MENU DRAWER */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-slate-950 border-b border-slate-800 px-4 pt-2 pb-6 space-y-3 animate-in fade-in duration-150">
+        <div className="lg:hidden max-h-[75dvh] overflow-auto bg-slate-950 border-b border-slate-800 px-4 pt-2 pb-6 space-y-3 animate-in fade-in duration-150">
           <div className="flex flex-col space-y-1">
             {navLinks.map((link) => {
               const active = isActive(link.href);

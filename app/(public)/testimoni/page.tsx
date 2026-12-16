@@ -27,11 +27,7 @@ export default function TestimoniPage() {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchTestimonials();
-  }, []);
-
-  const fetchTestimonials = async () => {
+  async function fetchTestimonials() {
     try {
       const { data, error } = await supabase
         .from("testimonials")
@@ -46,7 +42,7 @@ export default function TestimoniPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +70,8 @@ export default function TestimoniPage() {
       setLocation("");
       setRating(5);
       setComment("");
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat menghantar testimoni:", err);
       setSubmitError("Gagal menghantar ulasan. Sila cuba lagi.");
     } finally {
@@ -85,6 +82,10 @@ export default function TestimoniPage() {
   const renderStars = (count: number) => {
     return "★".repeat(count) + "☆".repeat(5 - count);
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchTestimonials);
+  }, []);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 space-y-12">
@@ -235,7 +236,7 @@ export default function TestimoniPage() {
                       {renderStars(t.rating)}
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed italic">
-                      "{t.comment}"
+                      “{t.comment}”
                     </p>
                   </div>
 

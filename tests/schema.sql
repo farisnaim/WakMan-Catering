@@ -1,0 +1,14 @@
+create role anon;create role authenticated;create schema auth;
+create table auth.users(id uuid,raw_app_meta_data jsonb,email text,email_confirmed_at timestamptz,banned_until timestamptz);
+create function auth.uid() returns uuid language sql as $$select current_setting('wm.identity',true)::uuid$$;
+grant usage on schema auth to authenticated;
+insert into auth.users values('00000000-0000-0000-0000-000000000001','{"wm_role":"owner"}',null,null,null),('00000000-0000-0000-0000-000000000002','{}','client@example.test',now(),null);
+create table customers(id int generated always as identity primary key,customer_phone text, customer_name text);
+create table orders(id int generated always as identity primary key,customer_id int,event_date date,order_details text,status text,total_price numeric,quotation_data jsonb);
+create table invoices(id int,customer_id int,total_amount numeric,deposit_paid numeric,balance_due numeric,status text);
+alter table invoices add column invoice_number text,add column invoice_date date,add column due_date date,add column delivery_fee numeric,add column items_data jsonb;
+create table testimonials(is_approved boolean);create table waiter_page_settings(id int);create table menu_packages(id int,name text,price_per_pax numeric,minimum_pax int,is_active boolean);
+insert into menu_packages values(1,'Test',12.90,50,true);
+create table notifications(id int);create table push_subscriptions(id int);create table waiter_applications(id int);
+insert into invoices(id,customer_id,total_amount,deposit_paid,balance_due,status) values(1,1,645,100,545,'partial'),(2,2,100,0,100,'unpaid');
+grant usage on schema public to anon,authenticated;

@@ -1,4 +1,5 @@
 "use client";
+import ShareDocument from "@/components/admin/ShareDocument";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -39,72 +40,40 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [page, setPage] = useState(0),
+    [more, setMore] = useState(false),
+    [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
-    setLoading(true);
-    try {
-      const { data: customersData, error: customersError } = await supabase
-        .from("customers")
-        .select("id, customer_name, customer_phone, address1, address2");
-
-      if (customersError) {
-        console.error("Ralat mengambil customers:", customersError.message);
-      }
-
-      const { data: ordersData, error: ordersError } = await supabase
+    let current = true;
+    async function load() {
+      setLoading(true);
+      const { data, error } = await supabase
         .from("orders")
         .select(
-          "id, customer_id, event_date, order_details, status, total_price, quotation_data, created_at",
+          "id, customer_id, event_date, order_details, status, total_price, quotation_data, created_at, customers!orders_customer_id_fkey(id,customer_name,customer_phone,address1,address2)",
         )
-        .order("created_at", { ascending: false });
-
-      if (ordersError) {
-        console.error("Ralat mengambil orders:", ordersError.message);
-        setLoading(false);
-        return;
-      }
-
-      if (ordersData) {
-        const customerMap = new Map<number, Customer>();
-        (customersData || []).forEach((c) => customerMap.set(c.id, c));
-
-        const mergedOrders: Order[] = ordersData.map((order) => ({
-          ...order,
-          customers: customerMap.get(order.customer_id) || null,
-        }));
-
-        setOrders(mergedOrders);
-      }
-    } catch (err: any) {
-      console.error("Ralat tidak dijangka:", err.message || err);
-    } finally {
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(page * 25, page * 25 + 25)
+        .overrideTypes<Order[], { merge: false }>();
+      if (!current) return;
+      setFailed(Boolean(error));
+      setOrders(data?.slice(0, 25) ?? []);
+      setMore((data?.length ?? 0) > 25);
       setLoading(false);
     }
-  };
-
-  // Fungsi Hantar Pautan Quotation Awam via WhatsApp
-  const handleSendWhatsAppLink = (order: Order) => {
-    if (!order.customers?.customer_phone) {
-      alert("Nombor telefon pelanggan tidak ditemui!");
-      return;
-    }
-
-    let phone = order.customers.customer_phone.replace(/[^0-9]/g, "");
-    if (phone.startsWith("0")) {
-      phone = "6" + phone;
-    }
-
+    load();
+    return () => {
+      current = false;
+    };
+  }, [page]);
+  const quoteMessage = (order: Order, quoteUrl: string) => {
     const orderNo = `#ORD-${order.id.toString().padStart(4, "0")}`;
-    const customerName = order.customers.customer_name || "Pelanggan";
+    const customerName = order.customers?.customer_name || "Pelanggan";
     const totalPrice = Number(
       order.total_price || order.quotation_data?.total_price || 0,
     ).toFixed(2);
 
-    // Binaan URL Awam untuk Quotation
-    const quoteUrl = `${window.location.origin}/quote/${order.id}`;
     const paymentQrUrl = `${window.location.origin}/qr-duitnow.png`;
 
     const message = `Assalamualaikum & Salam Sejahtera
@@ -124,39 +93,38 @@ Terima kasih! 🙏🏼
 
 Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
 
-    const encodedMessage = encodeURIComponent(message);
-    const whatsappUrl = `https://wa.me/${phone}?text=${encodedMessage}`;
-    window.open(whatsappUrl, "_blank");
+    return message;
   };
 
-  // Fungsi Padam Tempahan
-  const handleDeleteOrder = async (order: Order) => {
+  // Fungsi Batalkan Tempahan
+  const handleCancelOrder = async (order: Order) => {
     const orderNo = `#ORD-${order.id.toString().padStart(4, "0")}`;
     const confirmed = window.confirm(
-      `Adakah anda pasti mahu memadam tempahan ${orderNo}? Tindakan ini tidak boleh dibatalkan.`,
+      `Adakah anda pasti mahu membatalkan tempahan ${orderNo}? Slot dan peruntukan stok akan dilepaskan.`,
     );
 
     if (!confirmed) return;
 
     try {
-      // 1. Padam item berkaitan di jadual order_items (jika ada)
-      await supabase.from("order_items").delete().eq("order_id", order.id);
-
-      // 2. Padam tempahan utama daripada jadual orders
       const { error } = await supabase
         .from("orders")
-        .delete()
+        .update({ status: "cancelled" })
         .eq("id", order.id);
 
       if (error) {
-        alert("Gagal memadam tempahan: " + error.message);
+        alert("Gagal membatalkan tempahan: " + error.message);
         return;
       }
 
       // 3. Kemaskini senarai tempatan
-      setOrders((prev) => prev.filter((o) => o.id !== order.id));
-    } catch (err: any) {
-      alert("Ralat memadam tempahan: " + (err.message || err));
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id ? { ...o, status: "cancelled" } : o,
+        ),
+      );
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
+      alert("Ralat membatalkan tempahan: " + (err.message || err));
     }
   };
 
@@ -196,6 +164,26 @@ Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
           <h1 className="text-2xl font-black text-slate-900">
             Senarai Tempahan
           </h1>
+          <div className="flex gap-3 items-center text-sm my-2">
+            <button
+              className="wm-action"
+              disabled={loading || !page}
+              onClick={() => setPage(page - 1)}
+            >
+              ←
+            </button>
+            Halaman {page + 1}
+            <button
+              className="wm-action"
+              disabled={loading || !more}
+              onClick={() => setPage(page + 1)}
+            >
+              →
+            </button>
+          </div>
+          {failed && (
+            <p role="alert">Gagal memuatkan tempahan. Sila muat semula.</p>
+          )}
           <p className="text-xs text-slate-500">
             Urus tempahan pelanggan dan bina sebut harga.
           </p>
@@ -305,15 +293,13 @@ Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
                 </div>
 
                 {/* Butang Tindakan */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                  <button
-                    onClick={() => handleSendWhatsAppLink(order)}
-                    title="Hantar Pautan Quotation via WhatsApp"
-                    className="flex-1 py-1.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <span>💬</span>
-                    <span>Hantar Link</span>
-                  </button>
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                  <ShareDocument
+                    kind="quote"
+                    id={String(order.id)}
+                    phone={order.customers?.customer_phone}
+                    message={(url) => quoteMessage(order, url)}
+                  />
 
                   <Link
                     href={`/quote/${order.id}`}
@@ -331,13 +317,13 @@ Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
                     {hasQuotation ? "Edit →" : "Itemize →"}
                   </Link>
 
-                  {/* Butang Padam Tempahan */}
+                  {/* Butang Batalkan Tempahan */}
                   <button
-                    onClick={() => handleDeleteOrder(order)}
-                    title="Padam Tempahan"
+                    onClick={() => handleCancelOrder(order)}
+                    title="Batalkan Tempahan"
                     className="py-1.5 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer"
                   >
-                    🗑️
+                    Batal
                   </button>
                 </div>
               </div>

@@ -1,9 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
+import Estimate from "@/components/Estimate";
 import { supabase } from "@/lib/supabase";
 
+import { type Extra } from "@/components/admin/Extras";
 interface MenuPackage {
+  wm_extras?: Extra[];
   id: number;
   name: string;
   description: string | null;
@@ -28,10 +32,6 @@ export default function MenuPage() {
   const whatsappNumber = "60199147010";
 
   useEffect(() => {
-    fetchPackages();
-  }, []);
-
-  useEffect(() => {
     if (!selectedImage) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -47,7 +47,7 @@ export default function MenuPage() {
     };
   }, [selectedImage]);
 
-  const fetchPackages = async () => {
+  async function fetchPackages() {
     try {
       const { data, error } = await supabase
         .from("menu_packages")
@@ -70,7 +70,7 @@ export default function MenuPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handlePrevImage = (packageId: number, maxImages: number) => {
     setActiveImageIndexes((prev) => ({
@@ -93,6 +93,10 @@ export default function MenuPage() {
     }).format(val || 0);
   };
 
+  useEffect(() => {
+    void Promise.resolve().then(fetchPackages);
+  }, []);
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 space-y-12">
       {/* HEADER SECTION */}
@@ -109,6 +113,25 @@ export default function MenuPage() {
         </p>
       </div>
 
+      {packages.length > 1 && (
+        <details className="p-5 rounded-2xl bg-slate-900">
+          <summary className="cursor-pointer font-bold">
+            Bandingkan pakej
+          </summary>
+          {packages.map((p) => (
+            <a
+              key={p.id}
+              className="flex flex-wrap justify-between border-t border-slate-700 py-3 gap-3"
+              href={"#pakej-" + p.id}
+            >
+              {p.name}{" "}
+              <span>
+                {formatRM(p.price_per_pax)} / pax · Min. {p.minimum_pax}
+              </span>
+            </a>
+          ))}
+        </details>
+      )}
       {loading ? (
         <div className="text-center py-20 text-slate-400 text-xs animate-pulse">
           Memuatkan pakej menu...
@@ -118,22 +141,26 @@ export default function MenuPage() {
           Tiada pakej menu dipaparkan buat masa ini.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {packages.map((pkg) => {
             const images =
-              pkg.images && pkg.images.length > 0 ? pkg.images : ["/ads.MP4"];
+              pkg.images && pkg.images.length > 0
+                ? pkg.images
+                : ["/favicon.svg"];
             const currentImgIndex = activeImageIndexes[pkg.id] || 0;
             const itemsList = Array.isArray(pkg.items) ? pkg.items : [];
 
             const tempahanMsg = encodeURIComponent(
-              `Assalammualaikum Wakman Catering, saya berminat untuk membuat tempahan ${pkg.name}.`,
+              `Assalamualaikum Wakman Catering, saya berminat untuk membuat tempahan ${pkg.name}.`,
             );
             const bookingUrl = `https://wa.me/${whatsappNumber}?text=${tempahanMsg}`;
 
             return (
               <div
                 key={pkg.id}
-                className="bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 transition shadow-xl"
+                id={"pakej-" + pkg.id}
+                style={{ scrollMarginTop: 100 }}
+                className="min-w-0 only:md:col-span-2 only:xl:col-span-3 only:max-w-2xl only:mx-auto w-full bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden flex flex-col justify-between hover:border-amber-500/40 transition shadow-xl"
               >
                 <div>
                   {/* CAROUSEL GAMBAR */}
@@ -149,13 +176,23 @@ export default function MenuPage() {
                       className="block w-full h-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
                       aria-label={`Lihat gambar ${pkg.name} dalam paparan penuh`}
                     >
-                      <img
+                      <Image
+                        width={1200}
+                        height={800}
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                        loading="lazy"
+                        unoptimized={
+                          !String(images[currentImgIndex]).startsWith(
+                            (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
+                              "/storage/v1/object/public/",
+                          )
+                        }
                         src={images[currentImgIndex]}
                         alt={pkg.name}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800";
+                          e.currentTarget.removeAttribute("srcset");
+                          e.currentTarget.src = "/favicon.svg";
                         }}
                       />
                     </button>
@@ -163,14 +200,16 @@ export default function MenuPage() {
                     {images.length > 1 && (
                       <>
                         <button
+                          aria-label="Gambar sebelumnya"
                           onClick={() => handlePrevImage(pkg.id, images.length)}
-                          className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center text-xs font-bold transition opacity-0 group-hover:opacity-100"
+                          className="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center text-xs font-bold transition "
                         >
                           ‹
                         </button>
                         <button
+                          aria-label="Gambar seterusnya"
                           onClick={() => handleNextImage(pkg.id, images.length)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center text-xs font-bold transition opacity-0 group-hover:opacity-100"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-950/70 hover:bg-slate-950 text-white flex items-center justify-center text-xs font-bold transition "
                         >
                           ›
                         </button>
@@ -244,14 +283,15 @@ export default function MenuPage() {
                 </div>
 
                 {/* BUTTON CTA */}
-                <div className="p-6 pt-0">
+                <div className="p-5 pt-0 space-y-3">
+                  <Estimate pkg={pkg} />
                   <a
                     href={bookingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-amber-500/10 flex items-center justify-center gap-2 transition"
                   >
-                    <span>💬</span> Tempah Pakej Ini
+                    <span>💬</span> Tanya di WhatsApp
                   </a>
                 </div>
               </div>
@@ -279,7 +319,16 @@ export default function MenuPage() {
           >
             ×
           </button>
-          <img
+          <Image
+            width={1200}
+            height={800}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            unoptimized={
+              !String(selectedImage.src).startsWith(
+                (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
+                  "/storage/v1/object/public/",
+              )
+            }
             src={selectedImage.src}
             alt={selectedImage.alt}
             className="max-h-[90vh] max-w-full rounded-lg object-contain shadow-2xl"

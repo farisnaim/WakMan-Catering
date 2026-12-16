@@ -7,8 +7,11 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 
 interface CalendarClientProps {
-  dateClick: (arg: any) => void;
-  dayCellContent: (dayInfo: any) => React.ReactNode; // Gantikan JSX.Element kepada React.ReactNode
+  dateClick: (arg: { dateStr: string }) => void;
+  dayCellContent: (dayInfo: {
+    date: Date;
+    dayNumberText: string;
+  }) => React.ReactNode; // Gantikan JSX.Element kepada React.ReactNode
 }
 
 export default function CalendarClient({

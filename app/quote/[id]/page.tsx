@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffectEvent, useEffect, useState, use } from "react";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 
@@ -31,6 +31,7 @@ interface PublicQuotationData {
   quotation_data?: {
     items?: QuotationItem[];
     notes?: string;
+    expiry?: string;
     total_price?: number;
   } | null;
   customers: CustomerData | null;
@@ -48,17 +49,15 @@ export default function PublicQuotationPage({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (orderId) {
-      fetchPublicQuotation();
-    }
-  }, [orderId]);
-
-  const fetchPublicQuotation = async () => {
+  async function fetchPublicQuotation() {
     setLoading(true);
     setErrorMessage(null);
 
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Pengesahan diperlukan");
       // 1. Ambil data order berasaskan ID
       const { data: orderData, error: orderError } = await supabase
         .from("orders")
@@ -86,7 +85,8 @@ export default function PublicQuotationPage({
         ...orderData,
         customers: customerData,
       } as PublicQuotationData);
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat carian sebut harga:", err?.message || err);
       setErrorMessage(
         "Sebut harga tidak dijumpai atau pautan ini tidak lagi sah.",
@@ -94,7 +94,7 @@ export default function PublicQuotationPage({
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handlePrint = () => {
     window.print();
@@ -106,6 +106,13 @@ export default function PublicQuotationPage({
       currency: "MYR",
     }).format(val || 0);
   };
+
+  const loadCurrent = useEffectEvent(fetchPublicQuotation);
+  useEffect(() => {
+    if (orderId) {
+      void Promise.resolve().then(() => loadCurrent());
+    }
+  }, [orderId]);
 
   if (loading) {
     return (
@@ -127,6 +134,9 @@ export default function PublicQuotationPage({
             Dokumen Tidak Dijumpai
           </h1>
           <p className="text-xs text-slate-500">{errorMessage}</p>
+          <a className="wm-action" href="/portal-pelanggan">
+            Sahkan e-mel dahulu, kemudian buka semula pautan ini
+          </a>
         </div>
       </div>
     );
@@ -172,7 +182,9 @@ export default function PublicQuotationPage({
           {/* Header Utama */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-100 pb-6">
             <div>
-              <img
+              <Image
+                width={96}
+                height={96}
                 src="/favicon.svg"
                 alt="logo wakman"
                 className="w-24 h-24 object-contain"
@@ -246,7 +258,7 @@ export default function PublicQuotationPage({
               Perincian Sebut Harga
             </h3>
 
-            <div className="overflow-x-auto">
+            <div className="wm-document overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-100/80 border-y border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
@@ -268,19 +280,34 @@ export default function PublicQuotationPage({
 
                       return (
                         <tr key={idx}>
-                          <td className="py-3 px-3 font-mono text-center text-slate-400">
+                          <td
+                            data-label="#"
+                            className="py-3 px-3 font-mono text-center text-slate-400"
+                          >
                             {idx + 1}
                           </td>
-                          <td className="py-3 px-3 font-bold text-slate-900">
+                          <td
+                            data-label="Keterangan Item"
+                            className="py-3 px-3 font-bold text-slate-900"
+                          >
                             {item.item_name || "Menu / Perkhidmatan"}
                           </td>
-                          <td className="py-3 px-3 text-center font-mono font-bold">
+                          <td
+                            data-label="Kuantiti"
+                            className="py-3 px-3 text-center font-mono font-bold"
+                          >
                             {qty}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono">
+                          <td
+                            data-label="Harga Unit"
+                            className="py-3 px-3 text-right font-mono"
+                          >
                             {formatRM(unitPrice)}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
+                          <td
+                            data-label="Jumlah"
+                            className="py-3 px-3 text-right font-mono font-bold text-slate-900"
+                          >
                             {formatRM(itemTotal)}
                           </td>
                         </tr>
@@ -318,6 +345,9 @@ export default function PublicQuotationPage({
           </div>
 
           {/* Nota Sebut Harga */}
+          {quotation.quotation_data?.expiry && (
+            <p>Sah sehingga {quotation.quotation_data.expiry}</p>
+          )}
           {quotation.quotation_data?.notes && (
             <div className="pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">
               <p className="font-bold uppercase text-[10px] tracking-wider text-slate-400">

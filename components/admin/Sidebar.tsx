@@ -1,13 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
+import { supabase } from "@/lib/supabase";
 
 interface NavItem {
   label: string;
@@ -27,7 +24,7 @@ export default function AdminSidebar() {
   const [unreadCount, setUnreadCount] = useState(0);
 
   // Tarik jumlah notifikasi belum dibaca dari Supabase
-  const fetchUnreadCount = async () => {
+  async function fetchUnreadCount() {
     try {
       const { count, error } = await supabase
         .from("notifications")
@@ -40,10 +37,10 @@ export default function AdminSidebar() {
     } catch (err) {
       console.error("Gagal menarik jumlah notifikasi:", err);
     }
-  };
+  }
 
   useEffect(() => {
-    fetchUnreadCount();
+    void Promise.resolve().then(fetchUnreadCount);
 
     // Sediakan langganan real-time Supabase untuk jadual notifications
     const channel = supabase
@@ -52,7 +49,7 @@ export default function AdminSidebar() {
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications" },
         () => {
-          fetchUnreadCount();
+          void Promise.resolve().then(fetchUnreadCount);
         },
       )
       .subscribe();
@@ -107,7 +104,9 @@ export default function AdminSidebar() {
       {/* Butang Menu Burger Terapung */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed top-3 left-3 z-40 p-2.5 bg-white/90 backdrop-blur-md border border-gray-200 shadow-sm rounded-xl text-gray-700 hover:bg-amber-50 hover:text-amber-800 transition active:scale-95 cursor-pointer relative"
+        aria-label="Buka menu"
+        aria-expanded={isOpen}
+        className="fixed top-6 left-6 sm:top-7 sm:left-7 z-40 p-2.5 bg-slate-800 rounded-xl text-amber-300 hover:bg-slate-700 transition cursor-pointer"
         title="Buka Menu"
       >
         <svg
@@ -140,36 +139,40 @@ export default function AdminSidebar() {
 
       {/* Container Utama Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full bg-white shadow-2xl z-50 transition-transform duration-300 ease-in-out w-72 ${
+        inert={!isOpen}
+        className={`fixed top-0 left-0 h-full bg-slate-950 text-white shadow-2xl z-50 transition-transform duration-300 ease-in-out w-72 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="p-5 flex flex-col h-full justify-between overflow-y-auto">
           <div>
             {/* Header Sidebar */}
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
               <Link
                 href="/dashboard"
                 onClick={() => setIsOpen(false)}
                 className="flex items-center gap-3"
               >
-                <img
+                <Image
+                  width={96}
+                  height={96}
                   src="/favicon.svg"
                   alt="Logo"
                   className="w-10 h-10 object-contain"
                 />
                 <div>
-                  <h1 className="font-black text-slate-900 text-sm leading-tight">
+                  <h1 className="font-black text-white text-sm leading-tight">
                     WakMan Catering
                   </h1>
-                  <p className="text-[10px] text-slate-400 font-medium">
+                  <p className="text-[10px] text-slate-300 font-medium">
                     Panel Kawalan Admin
                   </p>
                 </div>
               </Link>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-2 rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition active:scale-95 cursor-pointer"
+                aria-label="Tutup menu"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition active:scale-95 cursor-pointer"
                 title="Tutup Menu"
               >
                 <svg
@@ -192,7 +195,7 @@ export default function AdminSidebar() {
             <div className="space-y-6">
               {NAVIGATION_GROUPS.map((group, idx) => (
                 <div key={idx}>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 px-2">
+                  <p className="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2 px-2">
                     {group.groupName}
                   </p>
                   <nav className="flex flex-col gap-1">
@@ -203,11 +206,12 @@ export default function AdminSidebar() {
                         <Link
                           key={item.href}
                           href={item.href}
+                          aria-current={isActive ? "page" : undefined}
                           onClick={() => setIsOpen(false)}
                           className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                             isActive
-                              ? "bg-amber-50 text-amber-900 border border-amber-200/60 shadow-xs font-bold"
-                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              ? "bg-amber-400 text-slate-950 border border-amber-300 shadow-xs font-bold"
+                              : "text-slate-200 hover:bg-slate-800 hover:text-white"
                           }`}
                         >
                           <div className="flex items-center gap-3 whitespace-nowrap">
@@ -230,15 +234,13 @@ export default function AdminSidebar() {
             </div>
           </div>
 
-          {/* Info Perniagaan Bawah Sidebar */}
-          <div className="pt-4 mt-6 border-t border-gray-100 shrink-0">
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-100/80 text-xs space-y-0.5">
-              <p className="font-bold text-amber-900">WakMan Catering</p>
-              <p className="text-[10px] text-amber-700/80">
-                Sistem Pentadbiran & Operasi
-              </p>
-            </div>
-          </div>
+          <button
+            type="button"
+            className="mt-6 rounded-xl bg-slate-800 hover:bg-slate-700 p-3 font-semibold text-sm"
+            onClick={() => supabase.auth.signOut({ scope: "local" })}
+          >
+            Log keluar
+          </button>
         </div>
       </aside>
     </>

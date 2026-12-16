@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 interface Customer {
+  portal_email: string | null;
   id: number;
   customer_name: string;
   customer_phone: string;
@@ -27,15 +28,12 @@ export default function CustomersPage() {
   const [editForm, setEditForm] = useState({
     customer_name: "",
     customer_phone: "",
+    portal_email: "",
     address1: "",
     address2: "",
   });
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
+  async function fetchCustomers() {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -44,7 +42,7 @@ export default function CustomersPage() {
           `
           id,
           customer_name,
-          customer_phone,
+          customer_phone,portal_email,
           address1,
           address2,
           created_at
@@ -58,12 +56,13 @@ export default function CustomersPage() {
       } else if (data) {
         setCustomers(data as Customer[]);
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat sistem:", err.message || err);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   // 1. Buka Modal Sunting
   const handleOpenEditModal = (c: Customer) => {
@@ -71,6 +70,7 @@ export default function CustomersPage() {
     setEditForm({
       customer_name: c.customer_name || "",
       customer_phone: c.customer_phone || "",
+      portal_email: c.portal_email ?? "",
       address1: c.address1 || "",
       address2: c.address2 || "",
     });
@@ -81,6 +81,16 @@ export default function CustomersPage() {
   const handleUpdateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCustomer) return;
+    if (
+      (editingCustomer.portal_email ?? "") !==
+        editForm.portal_email.trim().toLowerCase() &&
+      !confirm(
+        "Tukar akses semua dokumen pelanggan ini kepada " +
+          (editForm.portal_email || "tetamu") +
+          "?",
+      )
+    )
+      return;
     setUpdating(true);
 
     try {
@@ -89,6 +99,7 @@ export default function CustomersPage() {
         .update({
           customer_name: editForm.customer_name,
           customer_phone: editForm.customer_phone,
+          portal_email: editForm.portal_email.trim().toLowerCase() || null,
           address1: editForm.address1 || null,
           address2: editForm.address2 || null,
         })
@@ -104,6 +115,8 @@ export default function CustomersPage() {
                   ...c,
                   customer_name: editForm.customer_name,
                   customer_phone: editForm.customer_phone,
+                  portal_email:
+                    editForm.portal_email.trim().toLowerCase() || null,
                   address1: editForm.address1 || null,
                   address2: editForm.address2 || null,
                 }
@@ -114,7 +127,8 @@ export default function CustomersPage() {
         setEditingCustomer(null);
         alert("Maklumat pelanggan berjaya dikemas kini.");
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       alert("Ralat mengemas kini: " + (err.message || err));
     } finally {
       setUpdating(false);
@@ -142,7 +156,8 @@ export default function CustomersPage() {
 
       setCustomers((prev) => prev.filter((item) => item.id !== c.id));
       alert("Pelanggan berjaya dipadamkan.");
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       alert("Ralat memadam pelanggan: " + (err.message || err));
     }
   };
@@ -154,6 +169,10 @@ export default function CustomersPage() {
     const phoneMatch = c.customer_phone?.includes(search);
     return nameMatch || phoneMatch;
   });
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchCustomers);
+  }, []);
 
   return (
     <div className="p-6 space-y-6">
@@ -224,6 +243,9 @@ export default function CustomersPage() {
                         className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1"
                       >
                         {c.customer_name}
+                        <span className="block text-xs text-slate-500">
+                          {c.portal_email || "Tetamu"}
+                        </span>
                       </Link>
                     </td>
                     <td className="p-4 font-mono text-slate-600">
@@ -275,7 +297,7 @@ export default function CustomersPage() {
       {/* Modal Sunting Pelanggan */}
       {isEditModalOpen && editingCustomer && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-100">
+          <div className="bg-white max-h-[90dvh] overflow-auto rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-100">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">
                 Sunting Pelanggan #{editingCustomer.id}
@@ -289,6 +311,21 @@ export default function CustomersPage() {
             </div>
 
             <form onSubmit={handleUpdateCustomer} className="space-y-3">
+              <label className="block text-sm">
+                E-mel portal (kosong untuk tetamu)
+                <input
+                  className="wm-field"
+                  type="email"
+                  value={editForm.portal_email}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, portal_email: e.target.value })
+                  }
+                />
+              </label>
+              <p className="text-xs">
+                Menukar e-mel membatalkan semua pautan tetamu. Semak alamat
+                sebelum menyimpan.
+              </p>
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
                   Nama Pelanggan *

@@ -2,11 +2,9 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 import { sendTelegramGroupMessage } from "@/lib/telegram";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 function getMalaysiaDateString(daysToAdd = 0): string {
   const targetDate = new Date();
@@ -24,7 +22,20 @@ function getMalaysiaDateString(daysToAdd = 0): string {
 
 export async function POST(request: Request) {
   try {
+    if (
+      !supabaseKey ||
+      !process.env.TELEGRAM_WEBHOOK_SECRET ||
+      request.headers.get("x-telegram-bot-api-secret-token") !==
+        process.env.TELEGRAM_WEBHOOK_SECRET
+    )
+      return new NextResponse(null, { status: 401 });
+    const supabase = createClient(supabaseUrl, supabaseKey);
     const update = await request.json();
+    if (
+      !process.env.TELEGRAM_ADMIN_CHAT_ID ||
+      String(update.message?.chat?.id) !== process.env.TELEGRAM_ADMIN_CHAT_ID
+    )
+      return NextResponse.json({ ok: true });
     const messageText = update?.message?.text || "";
 
     if (!messageText) {
@@ -78,7 +89,8 @@ export async function POST(request: Request) {
     //kalau nak tambah boleh tulis kat sini
 
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
+  } catch (caught) {
+    const err = caught instanceof Error ? caught : new Error("Ralat sistem");
     console.error("Ralat Webhook Telegram:", err);
     return NextResponse.json({ error: "Webhook Error" }, { status: 500 });
   }

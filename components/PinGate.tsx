@@ -1,125 +1,131 @@
 "use client";
-
-import { useState, useEffect } from "react";
-
-interface PinGateProps {
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+export default function AdminAccess({
+  children,
+}: {
   children: React.ReactNode;
-}
-
-// Tukar PIN keselamatan anda di sini (atau guna environment variable)
-const ADMIN_PIN = process.env.NEXT_PUBLIC_ADMIN_PIN || "1234";
-
-export default function PinGate({ children }: PinGateProps) {
-  const [pin, setPin] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  // Semak status pengesahan daripada sessionStorage semasa halaman dimuatkan
+}) {
+  const [role, setRole] = useState("loading"),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
   useEffect(() => {
-    const savedAuth = sessionStorage.getItem("admin_authenticated");
-    if (savedAuth === "true") {
-      setIsAuthenticated(true);
-    }
-    setLoading(false);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRole("recover");
+        return;
+      }
+      setRole(session?.user.app_metadata.wm_role || "");
+    });
+    return () => subscription.unsubscribe();
   }, []);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (pin === ADMIN_PIN) {
-      sessionStorage.setItem("admin_authenticated", "true");
-      setIsAuthenticated(true);
-      setError(false);
-    } else {
-      setError(true);
-      setPin("");
-    }
-  };
-
-  const handleLogout = () => {
-    sessionStorage.removeItem("admin_authenticated");
-    setIsAuthenticated(false);
-  };
-
-  // Paparan sementara semasa menyemak sesi
-  if (loading) {
+  if (role === "recover")
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <p className="text-xs text-gray-400 animate-pulse">
-          Menyemak akses keselamatan...
-        </p>
-      </div>
-    );
-  }
-
-  // Jika PIN betul, paparkan kandungan asal sistem
-  if (isAuthenticated) {
-    return (
-      <div className="relative">
-        {/* Butang Log Keluar Khas (Pilihan tambahan) */}
-        <button
-          onClick={handleLogout}
-          className="fixed top-3 right-3 z-50 text-[10px] bg-red-50 hover:bg-red-100 text-red-600 font-bold px-2.5 py-1 rounded-lg border border-red-200 transition"
-          title="Kunci Semula Admin"
+      <main className="wm-login">
+        <form
+          className="max-w-sm mx-auto p-6 space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const { error } = await supabase.auth.updateUser({
+              password: String(new FormData(e.currentTarget).get("password")),
+            });
+            if (error) setError("Sila cuba lagi.");
+            else await supabase.auth.signOut({ scope: "local" });
+          }}
         >
-          🔒 Kunci Sistem
-        </button>
-        {children}
-      </div>
-    );
-  }
-
-  // Jika belum disahkan, paparkan skrin kunci PIN
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="bg-white p-6 md:p-8 rounded-2xl border border-gray-200 shadow-md max-w-sm w-full text-center space-y-5">
-        <div className="w-12 h-12 bg-amber-50 border border-amber-200 rounded-full flex items-center justify-center mx-auto text-xl">
-          🔐
-        </div>
-
-        <div>
-          <h2 className="text-lg font-bold text-gray-800">
-            Akses Pentadbir WakMan
-          </h2>
-          <p className="text-xs text-gray-500 mt-1">
-            Masukkan PIN 4-digit keselamatan untuk meneruskan
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
+          <h1 className="text-xl font-bold">Tetapkan semula kata laluan</h1>
+          <label className="block">
+            Kata laluan baharu
             <input
+              className="wm-field"
               type="password"
-              maxLength={6}
-              value={pin}
-              onChange={(e) => {
-                setError(false);
-                setPin(e.target.value);
-              }}
-              placeholder="****"
-              className="w-full text-center text-2xl font-mono tracking-widest py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none"
-              autoFocus
+              name="password"
+              minLength={12}
+              required
             />
-            {error && (
-              <p className="text-xs text-red-500 font-semibold mt-2">
-                ⚠️ PIN tidak sah. Sila cuba lagi.
-              </p>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm transition"
-          >
-            Luluskan Akses
-          </button>
+          </label>
+          <button className="wm-action">Simpan</button>
+          {error}
         </form>
-
-        <p className="text-[10px] text-gray-400">
-          Sistem Kawalan Dalaman WakMan Catering
+      </main>
+    );
+  if (role === "loading") return <p className="p-8">Menyemak sesi…</p>;
+  if (["admin", "owner"].includes(role)) return children;
+  return (
+    <main className="wm-login">
+      <form
+        className="space-y-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          const data = new FormData(e.currentTarget);
+          const {
+            data: { user },
+          } = await supabase.auth.signInWithPassword({
+            email: String(data.get("email")).trim(),
+            password: String(data.get("password")),
+          });
+          if (!user || !["owner", "admin"].includes(user.app_metadata.wm_role))
+            setError("Log masuk gagal. Semak akaun dan akses pentadbir.");
+          setBusy(false);
+        }}
+      >
+        <p className="flex items-center gap-3 text-xs tracking-widest text-amber-800 font-bold">
+          <Image
+            src="/favicon.svg"
+            alt=""
+            width={44}
+            height={44}
+            className="rounded-full bg-slate-950 p-1"
+          />
+          WAK MAN CATERING
         </p>
-      </div>
-    </div>
+        <h1 className="text-2xl font-bold">Portal pentadbir</h1>
+        <label className="block">
+          E-mel
+          <input
+            required
+            type="email"
+            autoComplete="username"
+            name="email"
+            className="wm-field"
+          />
+        </label>
+        <label className="block">
+          Kata laluan
+          <input
+            required
+            type="password"
+            autoComplete="current-password"
+            name="password"
+            className="wm-field"
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="wm-action w-full" disabled={busy}>
+          {busy ? "Menyemak…" : "Log masuk"}
+        </button>
+        <button
+          type="button"
+          onClick={async (e) => {
+            const email = e.currentTarget.form?.querySelector("input");
+            if (!email?.reportValidity()) return;
+            await supabase.auth.resetPasswordForEmail(email.value, {
+              redirectTo: location.origin + "/dashboard",
+            });
+            setError("Semak e-mel anda jika akaun berdaftar.");
+          }}
+        >
+          Lupa kata laluan?
+        </button>
+        <Link href="/" className="block text-center">
+          Kembali ke laman utama
+        </Link>
+      </form>
+    </main>
   );
 }

@@ -2,7 +2,17 @@ import type { Metadata } from "next";
 import "./globals.css"; // Sesuaikan path fail CSS global anda jika perlu
 
 export const metadata: Metadata = {
-  title: "Wak Man Catering",
+  metadataBase: new URL("https://wakmancatering.vercel.app"),
+  title: {
+    default: "Wak Man Catering | Katering Majlis & Kenduri",
+    template: "%s · Wak Man Catering",
+  },
+  openGraph: {
+    siteName: "Wak Man Catering",
+    locale: "ms_MY",
+    type: "website",
+    images: ["/icon.png"],
+  },
   description: "Sajian Tempahan & Perkhidmatan Katering Terbaik",
 };
 

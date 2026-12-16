@@ -9,6 +9,7 @@ export default function NewCustomerPage() {
   const router = useRouter();
 
   const [customerName, setCustomerName] = useState("");
+  const [email, setEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [address1, setAddress1] = useState("");
   const [address2, setAddress2] = useState("");
@@ -37,6 +38,7 @@ export default function NewCustomerPage() {
       const payload = {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
+        portal_email: email.trim().toLowerCase() || null,
         address1: address1.trim() || null,
         address2: address2.trim() || null,
       };
@@ -46,7 +48,8 @@ export default function NewCustomerPage() {
       if (error) throw error;
 
       router.push("/customers");
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat mendaftar pelanggan:", err);
       setErrorMessage(
         err.message || "Gagal mendaftar pelanggan baharu. Sila cuba lagi.",
@@ -116,6 +119,15 @@ export default function NewCustomerPage() {
             />
           </div>
 
+          <label className="block text-sm">
+            E-mel portal (kosong untuk tetamu)
+            <input
+              type="email"
+              className="wm-field"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
           <div className="space-y-1 pt-2">
             <label className="text-xs font-bold text-slate-700 block">
               Alamat Baris 1 (No Rumah, Jalan, Kampung/Taman)

@@ -1,4 +1,5 @@
 "use client";
+import { supabase } from "@/lib/supabase";
 
 import { useEffect, useState } from "react";
 
@@ -8,17 +9,10 @@ export default function PushNotificationManager() {
     null,
   );
 
-  useEffect(() => {
-    if ("serviceWorker" in navigator && "PushManager" in window) {
-      setIsSupported(true);
-      registerServiceWorker();
-    }
-  }, []);
-
   async function registerServiceWorker() {
     const registration = await navigator.serviceWorker.register("/sw.js");
     const sub = await registration.pushManager.getSubscription();
-    setSubscription(sub);
+    return sub;
   }
 
   async function subscribeToPush() {
@@ -31,20 +25,36 @@ export default function PushNotificationManager() {
         ),
       });
 
-      setSubscription(sub);
-
       // Hantar subscription ke backend
-      await fetch("/api/push/subscribe", {
+      const response = await fetch("/api/push/subscribe", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          Authorization:
+            "Bearer " +
+            (await supabase.auth.getSession()).data.session?.access_token,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(sub),
       });
 
+      if (!response.ok) throw new Error("Gagal menyimpan langganan");
+      setSubscription(sub);
       alert("Notifikasi skrin berjaya diaktifkan!");
     } catch (error) {
       console.error("Gagal mendaftar push notification:", error);
     }
   }
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator && "PushManager" in window) {
+      void registerServiceWorker()
+        .then((sub) => {
+          setSubscription(sub);
+          setIsSupported(true);
+        })
+        .catch(() => setIsSupported(false));
+    }
+  }, []);
 
   if (!isSupported) return null;
 
@@ -54,7 +64,7 @@ export default function PushNotificationManager() {
         <button
           onClick={subscribeToPush}
           style={{
-            backgroundColor: "#2563eb",
+            backgroundColor: "#224c6a",
             color: "#fff",
             padding: "8px 14px",
             borderRadius: "6px",

@@ -131,6 +131,9 @@ export default function NewOrderPage() {
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: {
+          Authorization:
+            "Bearer " +
+            (await supabase.auth.getSession()).data.session?.access_token,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -154,7 +157,8 @@ export default function NewOrderPage() {
       // Berjaya simpan & redirect ke senarai tempahan
       router.push("/orders");
       router.refresh();
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat mencipta tempahan:", err);
       setErrorMessage(
         err.message || "Gagal menyimpan tempahan baharu. Sila cuba lagi.",
@@ -334,7 +338,6 @@ export default function NewOrderPage() {
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-blue-600 bg-slate-50/30 font-bold"
               >
                 <option value="pending">Tempahan Baharu</option>
-                <option value="processing">on-Going</option>
                 <option value="completed">Selesai</option>
                 <option value="cancelled">Batal</option>
               </select>

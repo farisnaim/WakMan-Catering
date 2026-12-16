@@ -17,11 +17,7 @@ export default function KanbanBoardPage() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  async function fetchOrders() {
     setLoading(true);
     try {
       // 1. Tarik senarai pelanggan secara berasingan
@@ -59,12 +55,13 @@ export default function KanbanBoardPage() {
 
         setOrders(mergedOrders);
       }
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat tidak dijangka:", err.message || err);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handleStatusChange = async (orderId: number, newStatus: string) => {
     setUpdatingId(orderId);
@@ -75,8 +72,12 @@ export default function KanbanBoardPage() {
 
     if (error) {
       alert("Gagal mengemaskini status: " + error.message);
-      fetchOrders(); // Revert jika ralat
+      void Promise.resolve().then(fetchOrders); // Revert jika ralat
     }
+    if (!error)
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)),
+      );
     setUpdatingId(null);
   };
 
@@ -112,6 +113,10 @@ export default function KanbanBoardPage() {
       "_blank",
     );
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchOrders);
+  }, []);
 
   return (
     <div className="p-6 max-w-[1600px] mx-auto space-y-6">

@@ -1,150 +1,154 @@
-"use client";
-
+import Image from "next/image";
 import Link from "next/link";
-
-export default function PublicLandingPage() {
-  const whatsappNumber = "60199147010";
-  const defaultGreeting = encodeURIComponent(
-    "Assalammualaikum Wakman Catering, saya berminat untuk bertanyakan maklumat berkaitan pakej tempahan catering.",
-  );
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${defaultGreeting}`;
-
+import { supabase } from "@/lib/supabase";
+export const dynamic = "force-dynamic";
+export default async function Home() {
+  const [menu, reviews] = await Promise.all([
+    supabase
+      .from("menu_packages")
+      .select("id,name,price_per_pax,minimum_pax,images")
+      .eq("is_active", true)
+      .order("price_per_pax")
+      .limit(3),
+    supabase
+      .from("testimonials")
+      .select("comment,customer_name")
+      .eq("is_approved", true)
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
+  const packages = menu.data ?? [],
+    first = packages[0],
+    photo = packages.find((p) => p.images?.length)?.images[0],
+    review = reviews.data?.[0];
   return (
-    <div className="space-y-20 pt-10">
-      {/* HERO SECTION */}
-      <section className="max-w-5xl mx-auto px-6 text-center space-y-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold">
-          ✨ Pakar Sajian Majlis & Kenduri Kahwin
-        </div>
-
-        <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight leading-tight">
-          Citarasa Tempatan & <br />
-          <span className="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-200 bg-clip-text text-transparent">
-            Perkhidmatan Katering Terbaik
-          </span>
-        </h1>
-
-        <p className="max-w-2xl mx-auto text-slate-400 text-sm sm:text-base leading-relaxed">
-          Menyediakan hidangan yang sedap dan segar untuk sebarang majlis
-          kesyukuran, perkahwinan, korporat, dan acara peribadi anda.
-        </p>
-
-        <div className="pt-2 flex flex-wrap justify-center gap-3">
-          <Link
-            href="/menu"
-            className="px-6 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-amber-500/20 transition"
-          >
-            Lihat Pakej Menu →
-          </Link>
-          <Link
-            href="/portal-pelanggan"
-            className="px-6 py-3.5 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-bold text-xs uppercase tracking-wider rounded-2xl transition"
-          >
-            Semak Invois Pelanggan
-          </Link>
-        </div>
-      </section>
-
-      {/* QUICK ACCESS CARDS */}
-      <section className="max-w-6xl mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Link
-            href="/menu"
-            className="group bg-slate-900/60 border border-slate-800 p-6 rounded-3xl hover:border-amber-500/40 transition space-y-3"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold group-hover:scale-110 transition">
-              🍱
-            </div>
-            <h3 className="text-lg font-bold text-white group-hover:text-amber-400 transition">
-              Pakej Menu Complete
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Pilihan Pakej A, B, dan C berserta paparan gambar sajian makanan &
-              minuman.
-            </p>
-          </Link>
-
-          <Link
-            href="/sertai-kami"
-            className="group bg-slate-900/60 border border-slate-800 p-6 rounded-3xl hover:border-amber-500/40 transition space-y-3"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold group-hover:scale-110 transition">
-              🤝
-            </div>
-            <h3 className="text-lg font-bold text-white group-hover:text-amber-400 transition">
-              Sertai Sebagai Pramusaji
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Peluang kerjaya sambilan/krew majlis dengan pelbagai kelebihan
-              disediakan.
-            </p>
-          </Link>
-
-          <Link
-            href="/testimoni"
-            className="group bg-slate-900/60 border border-slate-800 p-6 rounded-3xl hover:border-amber-500/40 transition space-y-3"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold group-hover:scale-110 transition">
-              ⭐
-            </div>
-            <h3 className="text-lg font-bold text-white group-hover:text-amber-400 transition">
-              Ulasan & Feedback
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Lihat apa kata pelanggan yang pernah menggunakan khidmat Wakman
-              Catering.
-            </p>
-          </Link>
-        </div>
-      </section>
-
-      {/* VIDEO & GALERI MAJLIS */}
-      <section className="max-w-6xl mx-auto px-6 space-y-8">
-        <div className="text-center space-y-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
-            Galeri & Video
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-white">
-            Suasana & Persediaan Majlis
-          </h2>
-        </div>
-
-        <div className="w-full max-w-sm mx-auto aspect-[9/16] overflow-hidden rounded-2xl bg-black border border-slate-800 shadow-2xl">
-          <video
-            className="w-full h-full object-contain"
-            autoPlay
-            muted
-            loop
-            controls
-            playsInline
-            preload="metadata"
-          >
-            <source src="/ads.MP4" type="video/mp4" />
-            Browser anda tidak menyokong elemen video.
-          </video>
-        </div>
-      </section>
-
-      {/* BANNER KHAS REKRUT PRAMUSAJI */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="bg-gradient-to-r from-amber-500/10 via-slate-900 to-slate-900 border border-amber-500/20 rounded-3xl p-8 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
-              Peluang Kerjaya Sambilan
-            </span>
-            <h3 className="text-2xl font-black text-white">
-              Berminat Sertai Krew Pramusaji / Penanggah?
-            </h3>
-            <p className="text-xs text-slate-400 max-w-xl">
-              Sertai pasukan katering kami untuk menjayakan pelbagai majlis. Jom
-              daftar sekarang.
-            </p>
+    <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-7 sm:pt-14 space-y-14">
+      <section className="grid md:grid-cols-2 items-center gap-7 md:gap-12">
+        <div className="space-y-5">
+          <p className="text-amber-400 text-xs font-bold uppercase tracking-[.18em]">
+            Kenduri · Perkahwinan · Korporat
+          </p>
+          <h1 className="text-4xl sm:text-5xl xl:text-6xl leading-[1.08] tracking-tight font-black">
+            Hidangan istimewa{" "}
+            <span className="text-amber-400">untuk majlis anda.</span>
+          </h1>
+          <p className="text-slate-300">
+            {first
+              ? "Bermula RM" +
+                Number(first.price_per_pax).toFixed(2) +
+                " seorang · Minimum " +
+                first.minimum_pax +
+                " tetamu untuk " +
+                first.name
+              : "Rancang sajian mengikut bilangan tetamu dan bajet anda."}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link className="wm-action" href="/menu">
+              Lihat pakej & kira harga →
+            </Link>
+            <a
+              className="border border-slate-600 rounded-xl p-3 font-semibold"
+              href="https://wa.me/60199147010"
+            >
+              WhatsApp kami
+            </a>
           </div>
           <Link
-            href="/sertai-kami"
-            className="px-6 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-amber-500/20 shrink-0 transition"
+            href="/portal-pelanggan"
+            className="inline-block text-sm underline underline-offset-4 text-slate-300"
           >
-            Maklumat Lanjut →
+            Semak invois pelanggan
+          </Link>
+        </div>
+        <figure className="relative rounded-[2rem] overflow-hidden bg-slate-900 aspect-[5/4]">
+          <Image
+            width={1200}
+            height={800}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            unoptimized={
+              !String(photo || "/favicon.svg").startsWith(
+                (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
+                  "/storage/v1/object/public/",
+              )
+            }
+            loading="eager"
+            src={photo || "/favicon.svg"}
+            alt={photo ? "Sajian Wak Man Catering" : "Wak Man Catering"}
+            className={
+              photo
+                ? "w-full h-full object-cover"
+                : "w-full h-full object-contain p-16"
+            }
+          />
+        </figure>
+      </section>
+      {packages.length > 0 && (
+        <section>
+          <h2 className="text-2xl font-bold mb-4">Pilihan pakej</h2>
+          <div className="grid sm:grid-cols-3 gap-4">
+            {packages.map((p) => (
+              <Link
+                href={"/menu#pakej-" + p.id}
+                key={p.id}
+                className="only:sm:col-span-3 flex flex-wrap justify-between items-center gap-3 p-6 rounded-2xl border border-slate-700 bg-slate-900 hover:border-amber-400"
+              >
+                <strong>{p.name}</strong>
+                <span className="text-amber-400">
+                  RM{Number(p.price_per_pax).toFixed(2)} / pax · Min.{" "}
+                  {p.minimum_pax} →
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="grid md:grid-cols-2 gap-8 items-start">
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold">Suasana majlis</h2>
+          <video
+            className="rounded-2xl bg-black w-full max-h-[28rem]"
+            poster={photo || "/favicon.svg"}
+            controls
+            playsInline
+            preload="none"
+            src="/ads.MP4"
+            aria-label="Persediaan majlis Wak Man Catering"
+          />
+        </div>
+        <div className="space-y-6">
+          {review && (
+            <blockquote className="p-6 bg-amber-400/10 rounded-2xl text-lg break-words">
+              “{review.comment}”
+              <Link
+                href="/testimoni"
+                className="block mt-3 text-sm text-amber-300"
+              >
+                {review.customer_name} · Lihat ulasan →
+              </Link>
+            </blockquote>
+          )}
+          <h2 className="text-2xl font-bold">Soalan lazim</h2>
+          {[
+            [
+              "Bagaimana saya semak tarikh?",
+              "Pilih pakej dan berikan tarikh, masa serta kawasan majlis. Kami akan menyemak kekosongan sebelum mengesahkan tempahan.",
+            ],
+            [
+              "Adakah penghantaran termasuk?",
+              "Kalkulator menunjukkan harga makanan. Caj penghantaran dan tambahan akan disahkan dalam sebut harga.",
+            ],
+            [
+              "Boleh ubah menu?",
+              "Nyatakan pilihan hidangan dan keperluan diet semasa membuat pertanyaan. Kami akan menyemak pilihan bersama anda.",
+            ],
+          ].map(([q, a]) => (
+            <details className="border-b border-slate-700 pb-4" key={q}>
+              <summary className="cursor-pointer font-semibold">{q}</summary>
+              <p className="mt-3 text-slate-300">{a}</p>
+            </details>
+          ))}
+          <Link className="block text-amber-300" href="/sertai-kami">
+            Sertai krew pramusaji →
           </Link>
         </div>
       </section>

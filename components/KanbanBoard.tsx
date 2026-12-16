@@ -51,12 +51,9 @@ export default function KanbanBoard({
   onSendWhatsApp,
   updatingId,
 }: KanbanBoardProps) {
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const orders = initialOrders;
+  const [tab, setTab] = useState("pending");
   const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    setOrders(initialOrders);
-  }, [initialOrders]);
 
   useEffect(() => {
     const animation = requestAnimationFrame(() => setEnabled(true));
@@ -81,12 +78,6 @@ export default function KanbanBoard({
     const orderId = Number(draggableId);
     const newStatus = destination.droppableId;
 
-    setOrders((prevOrders) =>
-      prevOrders.map((o) =>
-        o.id === orderId ? { ...o, status: newStatus } : o,
-      ),
-    );
-
     await onStatusChange(orderId, newStatus);
   };
 
@@ -94,6 +85,20 @@ export default function KanbanBoard({
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
+      <div className="grid grid-cols-2 gap-2 mb-4 md:hidden">
+        {COLUMNS.map((c) => (
+          <button
+            key={c.id}
+            aria-pressed={tab === c.id}
+            className={
+              tab === c.id ? "wm-action" : "rounded-xl border p-2 text-sm"
+            }
+            onClick={() => setTab(c.id)}
+          >
+            {c.title} ({orders.filter((o) => o.status === c.id).length})
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-start">
         {COLUMNS.map((col) => {
           const columnOrders = orders.filter((o) => o.status === col.id);
@@ -101,7 +106,7 @@ export default function KanbanBoard({
           return (
             <div
               key={col.id}
-              className={`border-t-4 rounded-2xl p-4 bg-slate-50/80 border border-slate-200 min-h-[75vh] flex flex-col space-y-4 ${col.color}`}
+              className={`border-t-4 rounded-2xl p-4 bg-slate-50/80 border border-slate-200 min-h-[75vh] ${tab === col.id ? "flex" : "hidden md:flex"} flex-col space-y-4 ${col.color}`}
             >
               <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-700">
@@ -146,11 +151,6 @@ export default function KanbanBoard({
                                 order={order}
                                 isUpdating={updatingId === order.id}
                                 onStatusChange={async (id, status) => {
-                                  setOrders((prev) =>
-                                    prev.map((o) =>
-                                      o.id === id ? { ...o, status } : o,
-                                    ),
-                                  );
                                   await onStatusChange(id, status);
                                 }}
                                 onSendWhatsApp={onSendWhatsApp}

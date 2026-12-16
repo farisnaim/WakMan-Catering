@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffectEvent, useEffect, useState, use } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import { supabase } from "@/lib/supabase";
 
 interface CustomerDetails {
@@ -39,7 +39,6 @@ export default function CustomerDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const router = useRouter();
   const resolvedParams = use(params);
   const customerId = resolvedParams.id;
 
@@ -48,13 +47,7 @@ export default function CustomerDetailPage({
   const [invoices, setInvoices] = useState<CustomerInvoice[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (customerId) {
-      fetchCustomerData();
-    }
-  }, [customerId]);
-
-  const fetchCustomerData = async () => {
+  async function fetchCustomerData() {
     setLoading(true);
     try {
       // 1. Dapatkan Data Pelanggan
@@ -86,12 +79,13 @@ export default function CustomerDetailPage({
 
       if (invoicesError) throw invoicesError;
       setInvoices(invoicesData || []);
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error("Ralat memuatkan data pelanggan:", err.message || err);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const formatRM = (val: number) => {
     return new Intl.NumberFormat("ms-MY", {
@@ -125,6 +119,13 @@ export default function CustomerDetailPage({
     }
     window.open(`https://wa.me/${cleanPhone}`, "_blank");
   };
+
+  const loadCurrent = useEffectEvent(fetchCustomerData);
+  useEffect(() => {
+    if (customerId) {
+      void Promise.resolve().then(() => loadCurrent());
+    }
+  }, [customerId]);
 
   if (loading) {
     return (

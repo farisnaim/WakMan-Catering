@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffectEvent, useEffect, useState, use } from "react";
 import Image from "next/image";
+import Receipts from "@/components/Receipts";
 import { supabase } from "@/lib/supabase";
 
 interface CustomerData {
@@ -54,17 +55,15 @@ export default function PublicInvoicePage({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (slugParam) {
-      fetchPublicInvoice();
-    }
-  }, [slugParam]);
-
-  const fetchPublicInvoice = async () => {
+  async function fetchPublicInvoice() {
     setLoading(true);
     setErrorMessage(null);
 
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Pengesahan diperlukan");
       let query = supabase.from("invoices").select("*");
 
       const isNumeric = /^\d+$/.test(slugParam);
@@ -96,16 +95,17 @@ export default function PublicInvoicePage({
         ...invData,
         customers: customerData,
       } as PublicInvoiceData);
-    } catch (err: any) {
+    } catch (caught) {
+      const err = caught instanceof Error ? caught : new Error("Ralat sistem");
       console.error(
         "Ralat carian invois awam:",
-        err?.message || err?.details || JSON.stringify(err),
+        err?.message || JSON.stringify(err),
       );
       setErrorMessage("Invois tidak dijumpai atau pautan ini tidak lagi sah.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   const handlePrint = () => {
     window.print();
@@ -136,6 +136,13 @@ export default function PublicInvoicePage({
     }
   };
 
+  const loadCurrent = useEffectEvent(fetchPublicInvoice);
+  useEffect(() => {
+    if (slugParam) {
+      void Promise.resolve().then(() => loadCurrent());
+    }
+  }, [slugParam]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-xs text-slate-400 space-y-3">
@@ -156,6 +163,9 @@ export default function PublicInvoicePage({
             Dokumen Tidak Dijumpai
           </h1>
           <p className="text-xs text-slate-500">{errorMessage}</p>
+          <a className="wm-action" href="/portal-pelanggan">
+            Sahkan e-mel dahulu, kemudian buka semula pautan ini
+          </a>
         </div>
       </div>
     );
@@ -163,9 +173,9 @@ export default function PublicInvoicePage({
 
   const totalAmount = Number(invoice.total_amount) || 0;
   const paidAmount = Number(invoice.deposit_paid) || 0;
-  const balanceDue =
-    Number(invoice.balance_due ?? invoice.balanced_due) ??
-    Math.max(0, totalAmount - paidAmount);
+  const balanceDue = Number(
+    invoice.balance_due ?? invoice.balanced_due ?? totalAmount - paidAmount,
+  );
 
   const itemsList = Array.isArray(invoice.items_data) ? invoice.items_data : [];
 
@@ -221,7 +231,9 @@ export default function PublicInvoicePage({
             {/* Header Utama (Dipaksa flex-row semasa cetak) */}
             <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-8 border-b border-slate-100 pb-6">
               <div>
-                <img
+                <Image
+                  width={96}
+                  height={96}
                   src="/favicon.svg"
                   alt="logo wakman"
                   className="w-24 h-24 object-contain"
@@ -300,7 +312,7 @@ export default function PublicInvoicePage({
                 Pecahan Perkhidmatan & Caj
               </h3>
 
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="wm-document overflow-x-auto print:overflow-visible">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-100/80 border-y border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
@@ -330,10 +342,16 @@ export default function PublicInvoicePage({
 
                         return (
                           <tr key={item.id || idx}>
-                            <td className="py-3 px-3 font-mono text-center text-slate-400">
+                            <td
+                              data-label="#"
+                              className="py-3 px-3 font-mono text-center text-slate-400"
+                            >
                               {idx + 1}
                             </td>
-                            <td className="py-3 px-3">
+                            <td
+                              data-label="Keterangan Item"
+                              className="py-3 px-3"
+                            >
                               <p className="font-bold text-slate-900">{name}</p>
                               {item.description && (
                                 <p className="text-[11px] text-slate-500 mt-0.5">
@@ -341,13 +359,22 @@ export default function PublicInvoicePage({
                                 </p>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-center font-mono font-bold">
+                            <td
+                              data-label="Kuantiti"
+                              className="py-3 px-3 text-center font-mono font-bold"
+                            >
                               {qty}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono">
+                            <td
+                              data-label="Harga Unit"
+                              className="py-3 px-3 text-right font-mono"
+                            >
                               {formatRM(unitPrice)}
                             </td>
-                            <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
+                            <td
+                              data-label="Jumlah"
+                              className="py-3 px-3 text-right font-mono font-bold text-slate-900"
+                            >
                               {formatRM(itemTotal)}
                             </td>
                           </tr>
@@ -371,6 +398,7 @@ export default function PublicInvoicePage({
               </div>
             </div>
 
+            <Receipts invoice={String(invoice.id)} />
             {/* Ringkasan Bayaran & QR (Dipaksa 2 lajur semasa cetak) */}
             <div className="pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-6 items-start">
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center gap-4 print:border-slate-300">
@@ -407,7 +435,9 @@ export default function PublicInvoicePage({
                 <div className="flex justify-between sm:justify-end print:justify-end gap-6 pt-2 border-t border-slate-200 text-sm font-black text-slate-900">
                   <span>Baki Perlu Dibayar:</span>
                   <span className="font-mono text-blue-600">
-                    {formatRM(balanceDue)}
+                    {balanceDue < 0
+                      ? "Kredit " + formatRM(-balanceDue)
+                      : formatRM(balanceDue)}
                   </span>
                 </div>
               </div>

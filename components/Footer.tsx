@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 
 export default function Footer() {
@@ -27,7 +28,9 @@ export default function Footer() {
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-[#FEFEFA] flex items-center justify-center font-black text-slate-950 text-sm">
-                <img
+                <Image
+                  width={96}
+                  height={96}
                   src="/favicon.svg"
                   alt="logo wakman catering"
                   className="w-10 h-10 object-contain"
@@ -113,6 +116,7 @@ export default function Footer() {
             © {new Date().getFullYear()} Wakman Catering. Hak Cipta Terpelihara.
           </p>
           <div className="flex items-center gap-4">
+            <Link href="/krew">Portal Krew</Link>
             <Link
               href="/dashboard"
               className="text-slate-400 hover:text-slate-200 transition"

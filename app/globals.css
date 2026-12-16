@@ -24,3 +24,90 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+:focus-visible {
+  outline: 3px solid #d97706 !important;
+  outline-offset: 3px;
+}
+.wm-field {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.8rem;
+  background: white;
+  color: #0f172a;
+  font-size: 1rem;
+}
+.wm-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border-radius: 0.85rem;
+  background: #fbbf24;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wm-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+@media (max-width: 640px) {
+  .fc .fc-toolbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .fc .fc-toolbar-title {
+    font-size: 1.1rem;
+  }
+  .fc .fc-button {
+    font-size: 0.8rem;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media screen and (max-width: 640px) {
+  .wm-document :is(table, tbody, tr) {
+    display: block;
+    width: 100%;
+  }
+  .wm-document thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .wm-document tbody tr {
+    border-bottom: 1px solid #94a3b8;
+    padding: 0.5rem;
+  }
+  .wm-document td {
+    display: flex;
+    text-align: right;
+    justify-content: space-between;
+    padding: 0.45rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    gap: 0.7rem;
+  }
+  .wm-document td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    text-align: left;
+  }
+}
