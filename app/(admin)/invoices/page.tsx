@@ -1,4 +1,6 @@
 "use client";
+import { siteOrigin } from "@/lib/site";
+
 import { useAccess } from "@/components/admin/Access";
 import ShareDocument from "@/components/admin/ShareDocument";
 import Payments from "@/components/admin/Payments";
@@ -139,7 +141,7 @@ export default function InvoicesPage() {
 
   // Fungsi Hantar Whatsapp
   const invoiceMessage = (inv: InvoiceData, invoiceUrl: string) => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const origin = siteOrigin;
     const qrUrl = `${origin}/qr-duitnow-template.png`;
 
     const amountToPay = getDisplayBalanceDue(inv);

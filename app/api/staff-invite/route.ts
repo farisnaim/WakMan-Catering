@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site";
 import { operator } from "@/lib/operator";
 import { createClient } from "@supabase/supabase-js";
 export async function POST(req: Request) {
@@ -12,9 +13,7 @@ export async function POST(req: Request) {
   const auth = createClient(api, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const site = api.startsWith("http://127.0.0.1:")
-    ? "http://127.0.0.1:3000"
-    : "https://wakmancatering.vercel.app";
+  const site = siteOrigin;
   const result = await auth.auth.signInWithOtp({
     email: args.email.trim().toLowerCase(),
     options: { emailRedirectTo: site + "/dashboard", shouldCreateUser: true },

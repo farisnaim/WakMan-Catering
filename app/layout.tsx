@@ -1,8 +1,9 @@
+import { siteOrigin } from "@/lib/site";
 import type { Metadata } from "next";
 import "./globals.css"; // Sesuaikan path fail CSS global anda jika perlu
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://wakmancatering.vercel.app"),
+  metadataBase: new URL(siteOrigin),
   title: {
     default: "Wak Man Catering | Katering Majlis & Kenduri",
     template: "%s · Wak Man Catering",

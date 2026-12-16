@@ -1,4 +1,6 @@
 "use client";
+import { siteOrigin } from "@/lib/site";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -108,7 +110,7 @@ export default function Portal() {
       new FormData(e.currentTarget).get("password") ?? "",
     );
     const address = email.trim().toLowerCase();
-    const redirectTo = location.origin + "/portal-pelanggan";
+    const redirectTo = siteOrigin + "/portal-pelanggan";
     setBusy(true);
     setNotice("");
     try {

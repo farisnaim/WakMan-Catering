@@ -1,4 +1,5 @@
 export const metadata = {
+  alternates: { canonical: "/menu" },
   title: "Pakej dan harga",
   description:
     "Bandingkan menu, kira harga mengikut bilangan tetamu dan minta sebut harga.",

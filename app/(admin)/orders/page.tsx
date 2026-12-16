@@ -1,4 +1,6 @@
 "use client";
+import { siteOrigin } from "@/lib/site";
+
 import { useAccess } from "@/components/admin/Access";
 import ShareDocument from "@/components/admin/ShareDocument";
 
@@ -76,7 +78,7 @@ export default function OrdersPage() {
       order.total_price || order.quotation_data?.total_price || 0,
     ).toFixed(2);
 
-    const paymentQrUrl = `${window.location.origin}/qr-duitnow.png`;
+    const paymentQrUrl = `${siteOrigin}/qr-duitnow.png`;
 
     const message = `Assalamualaikum & Salam Sejahtera
     Tuan/Puan *${customerName}*,

@@ -1,4 +1,5 @@
 export const metadata = {
+  alternates: { canonical: "/sertai-kami" },
   title: "Sertai krew pramusaji",
   description: "Ketahui peluang kerja sambilan bersama Wak Man Catering.",
   openGraph: {

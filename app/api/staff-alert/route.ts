@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site";
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 export async function POST(request: Request) {
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     new Date(data.at).toLocaleString("ms-MY", {
       timeZone: "Asia/Kuala_Lumpur",
     }) +
-    "\nhttps://wakmancatering.vercel.app/dashboard/activity-logs";
+    "\n" + siteOrigin + "/dashboard/activity-logs";
   const { TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_CHAT_ID, EMAIL_USER, EMAIL_PASS } =
     process.env;
   let ok = false;

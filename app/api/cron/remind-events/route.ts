@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -163,7 +164,7 @@ export async function GET(request: Request) {
     const totalReminders = h0Orders.length + h1Orders.length + h5Orders.length;
     if (totalReminders > 0) {
       const appBaseUrl =
-        process.env.NEXT_PUBLIC_APP_URL || "https://wakmancatering.vercel.app";
+        siteOrigin;
       const buttons = [
         [
           { text: "📦 Lihat Tempahan", url: `${appBaseUrl}/orders` },

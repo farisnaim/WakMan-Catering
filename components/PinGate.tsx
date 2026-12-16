@@ -1,4 +1,6 @@
 "use client";
+import { siteOrigin } from "@/lib/site";
+
 import { Access, type Staff } from "./admin/Access";
 import Image from "next/image";
 import Link from "next/link";
@@ -185,7 +187,7 @@ export default function AdminAccess({
             const { error } = await supabase.auth.resetPasswordForEmail(
               email.value,
               {
-                redirectTo: location.origin + "/dashboard",
+                redirectTo: siteOrigin + "/dashboard",
               },
             );
             setError(

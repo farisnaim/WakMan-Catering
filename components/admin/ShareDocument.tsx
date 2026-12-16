@@ -1,4 +1,6 @@
 "use client";
+import { siteOrigin } from "@/lib/site";
+
 import { useAccess } from "./Access";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -44,11 +46,11 @@ export default function ShareDocument({
       );
     if (withdraw) return setStatus("Pautan tetamu dibatalkan.");
     if (data === "email") {
-      setUrl(location.origin + "/portal-pelanggan");
+      setUrl(siteOrigin + "/portal-pelanggan");
       setStatus("Pelanggan e-mel · Log masuk diperlukan.");
       return;
     }
-    setUrl(location.origin + "/dokumen#" + data);
+    setUrl(siteOrigin + "/dokumen#" + data);
     setStatus(
       "Sah 7 hari. Sesiapa yang menerima pautan boleh melihat dokumen ini.",
     );

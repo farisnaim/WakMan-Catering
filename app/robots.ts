@@ -1,6 +1,7 @@
+import { siteOrigin } from "@/lib/site";
 export default function robots() {
   return {
     rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard/"] },
-    sitemap: "https://wakmancatering.vercel.app/sitemap.xml",
+    sitemap: siteOrigin + "/sitemap.xml",
   };
 }
