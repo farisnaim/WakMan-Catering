@@ -1,3 +1,4 @@
+import { readMedia, mediaUrl, defaults } from "@/lib/homeMedia";
 import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -58,7 +59,7 @@ const business = {
 };
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const [menu, reviews] = await Promise.all([
+  const [menu, reviews, media] = await Promise.all([
     supabase
       .from("menu_packages")
       .select("id,name,price_per_pax,minimum_pax,images")
@@ -71,10 +72,13 @@ export default async function Home() {
       .eq("is_approved", true)
       .order("created_at", { ascending: false })
       .limit(1),
+    readMedia(),
   ]);
   const packages = menu.data ?? [],
     first = packages[0],
-    photo = packages.find((p) => p.images?.length)?.images[0],
+    photo =
+      mediaUrl(media.data?.hero) ||
+      packages.find((p) => p.images?.length)?.images[0],
     review = reviews.data?.[0];
   return (
     <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-7 sm:pt-14 space-y-14">
@@ -130,6 +134,7 @@ export default async function Home() {
             height={800}
             sizes="(min-width: 768px) 50vw, 100vw"
             unoptimized={
+              process.env.NODE_ENV === "development" ||
               !String(photo || "/favicon.svg").startsWith(
                 (process.env.NEXT_PUBLIC_SUPABASE_URL || "") +
                   "/storage/v1/object/public/",
@@ -170,12 +175,12 @@ export default async function Home() {
         <div className="space-y-4">
           <h2 className="text-2xl font-bold">Suasana majlis</h2>
           <video
-            className="rounded-2xl bg-black w-full max-h-[28rem]"
-            poster={photo || "/thumbnail-vid.png"}
+            className="rounded-2xl bg-black w-full aspect-video max-h-[28rem]"
+            poster={mediaUrl(media.data?.poster) || defaults().poster}
             controls
             playsInline
             preload="none"
-            src="/ads.MP4"
+            src={mediaUrl(media.data?.video) || defaults().video}
             aria-label="Persediaan majlis Wak Man Catering"
           />
         </div>

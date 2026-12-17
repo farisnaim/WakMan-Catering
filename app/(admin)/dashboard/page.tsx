@@ -391,6 +391,20 @@ function OwnerDashboard() {
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Link
+            href="/dashboard/laman-utama"
+            className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl transition group"
+          >
+            <div>
+              <p className="font-bold text-xs text-slate-800 group-hover:text-amber-700">
+                Tetapan Laman Utama
+              </p>
+              <p className="text-[10px] text-slate-500">Gambar & video</p>
+            </div>
+            <span className="text-slate-400 group-hover:text-amber-600 font-bold text-sm">
+              →
+            </span>
+          </Link>
+          <Link
             href="/dashboard/menus"
             className="flex items-center justify-between p-3.5 bg-slate-50 hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl transition group"
           >

@@ -19,17 +19,42 @@ insert into auth.users(id,email,email_confirmed_at) values('00000000-0000-0000-0
   await exec(sql("supabase/wm_upgrade.sql"));
   await exec(sql("supabase/wm_staff.sql"));
   await exec(sql("supabase/wm_staff.sql"));
+  await exec(`create schema storage;
+ create table storage.buckets(id text primary key,name text,public boolean,allowed_mime_types text[],file_size_limit bigint);
+ create table storage.objects(bucket_id text,name text);
+ alter table storage.objects enable row level security;
+ grant usage on schema storage to anon,authenticated;
+ grant all on storage.objects to authenticated,anon;
+ create policy other_bucket on storage.objects for all using(true) with check(true);`);
+  await exec(sql("supabase/wm_home_media.sql"));
+  await exec("set role anon");
+  assert.equal(await one("select revision from wm_home_media"), 0);
+  await assert.rejects(exec("update wm_home_media set revision=2"));
+  await assert.rejects(
+    exec("insert into storage.objects values('wm-home','invalid')"),
+  );
   const as = (n) =>
     exec(
       `reset role;set wm.identity='00000000-0000-0000-0000-00000000000${n}'; set request.jwt.claims='{"session_id":"11111111-1111-1111-1111-111111111111"}';set role authenticated;`,
     );
   await as(1);
+  await exec(
+    "update wm_home_media set revision=1,poster='poster-00000000-0000-0000-0000-000000000001.png';insert into storage.objects values('wm-home','demo')",
+  );
+  await assert.rejects(
+    exec("update wm_home_media set poster='https://example.com'"),
+  );
   assert.equal((await one("select wm_identity()")).role, "owner");
   await exec(`insert into customers(customer_name,portal_email) values('Customer','client@example.test'),('Private',null);
 insert into orders(customer_id,status,total_price) values(2,'pending',45);
 select wm_manage('invite','{"name":"Staff","email":"staff@example.test","rights":["customers.view","customers.archive","dashboard.view","invoices.view","payments.view","payments.create"]}');
 reset role;insert into auth.sessions values('11111111-1111-1111-1111-111111111111','00000000-0000-0000-0000-000000000003');`);
   await as(3);
+  await exec("update wm_home_media set revision=2");
+  assert.equal(await one("select revision from wm_home_media"), 1);
+  await assert.rejects(
+    exec("insert into storage.objects values('wm-home','test')"),
+  );
   assert.equal((await one("select wm_identity()")).role, "pending");
   assert.equal(await one("select wm_can('staff')"), false);
   assert.equal((await one("select wm_identity(true)")).role, "admin");

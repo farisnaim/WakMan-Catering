@@ -102,6 +102,11 @@ export default function AdminSidebar() {
     {
       groupName: "Kandungan",
       items: [
+        {
+          label: "Tetapan Laman Utama",
+          href: "/dashboard/laman-utama",
+          icon: "🏠",
+        },
         { label: "Menu & pakej", href: "/dashboard/menus", icon: "🍽️" },
         { label: "Testimoni", href: "/dashboard/testimonials", icon: "⭐" },
         {
