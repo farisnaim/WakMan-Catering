@@ -78,7 +78,7 @@ export default function OrdersPage() {
       order.total_price || order.quotation_data?.total_price || 0,
     ).toFixed(2);
 
-    const paymentQrUrl = `${siteOrigin}/qr-duitnow.png`;
+    const paymentQrUrl = `${siteOrigin}/QR-Payment.png`;
 
     const message = `Assalamualaikum & Salam Sejahtera
     Tuan/Puan *${customerName}*,
