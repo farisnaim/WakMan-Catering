@@ -1,5 +1,6 @@
 "use client";
 import { siteOrigin } from "@/lib/site";
+import SessionLoading from "./admin/SessionLoading";
 
 import { Access, type Staff } from "./admin/Access";
 import Image from "next/image";
@@ -116,7 +117,7 @@ export default function AdminAccess({
         </form>
       </main>
     );
-  if (role === "loading") return <p className="p-8">Menyemak sesi…</p>;
+  if (role === "loading") return <SessionLoading />;
   if (staff && ["admin", "owner"].includes(role))
     return <Access.Provider value={staff}>{children}</Access.Provider>;
   return (

@@ -171,7 +171,7 @@ export default async function Home() {
           <h2 className="text-2xl font-bold">Suasana majlis</h2>
           <video
             className="rounded-2xl bg-black w-full max-h-[28rem]"
-            poster={photo || "/favicon.svg"}
+            poster={photo || "/thumbnail-vid.png"}
             controls
             playsInline
             preload="none"
