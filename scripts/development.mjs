@@ -44,6 +44,7 @@ try {
   await backend.db.exec(sql("supabase/wm_staff.sql"));
   await backend.db.exec(sql("supabase/wm_home_media.sql"));
   await backend.db.exec(sql("supabase/wm_invoice_edit.sql"));
+  await backend.db.exec(sql("supabase/wm_invoice_actions.sql"));
   await backend.db
     .exec(`drop policy if exists wm_files_local on storage.objects;
 create policy wm_files_local on storage.objects for all to authenticated using(public.wm_admin()) with check(public.wm_admin());`);

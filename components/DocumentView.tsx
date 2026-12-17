@@ -395,10 +395,18 @@ export default function DocumentView({
                     : due < 0
                       ? "Kredit"
                       : cancelled
-                        ? "Baki rekod"
+                        ? "Dibatalkan · Tiada bayaran diperlukan"
                         : "Baki perlu dibayar"}{" "}
                 <strong>
-                  {money(receipt ? net : quote ? total : Math.abs(due))}
+                  {money(
+                    receipt
+                      ? net
+                      : quote
+                        ? total
+                        : cancelled
+                          ? 0
+                          : Math.abs(due),
+                  )}
                 </strong>
               </p>
             </div>

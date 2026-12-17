@@ -83,7 +83,7 @@ function OwnerDashboard() {
   }): number => {
     const status = (inv.status || "unpaid").toLowerCase();
 
-    if (status === "paid") {
+    if (status === "paid" || status === "cancelled") {
       return 0;
     }
 
@@ -154,10 +154,9 @@ function OwnerDashboard() {
         0,
       );
 
-      const invTotalAmount = (invoicesData || []).reduce(
-        (sum, item) => sum + (Number(item.total_amount) || 0),
-        0,
-      );
+      const invTotalAmount = (invoicesData || [])
+        .filter((inv) => inv.status !== "cancelled")
+        .reduce((sum, item) => sum + (Number(item.total_amount) || 0), 0);
 
       const unpaidCount = (invoicesData || []).filter((inv) => {
         const st = (inv.status || "").toLowerCase();

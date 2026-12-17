@@ -161,7 +161,7 @@ export default function CustomerDetailPage({
   const totalBalanceDue = invoices.reduce((sum, inv) => {
     const status = inv.status?.toLowerCase() || "";
 
-    if (status === "paid") {
+    if (status === "paid" || status === "cancelled") {
       return sum + 0;
     } else if (status === "partial" || status === "deposit_paid") {
       return sum + (Number(inv.balance_due) || 0);
@@ -391,7 +391,9 @@ export default function CustomerDetailPage({
                     </td>
                     <td className="py-3 text-right font-mono font-bold text-rose-600">
                       {formatRM(
-                        inv.status?.toLowerCase() === "paid"
+                        ["paid", "cancelled"].includes(
+                          inv.status?.toLowerCase(),
+                        )
                           ? 0
                           : inv.status?.toLowerCase() === "unpaid" ||
                               inv.status?.toLowerCase() === "pending"

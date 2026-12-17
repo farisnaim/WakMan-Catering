@@ -1,4 +1,5 @@
 "use client";
+import InvoiceActions from "@/components/admin/InvoiceActions";
 import EditInvoice from "@/components/admin/EditInvoice";
 import { siteOrigin } from "@/lib/site";
 
@@ -36,6 +37,7 @@ interface InvoiceData {
 
 export default function InvoicesPage() {
   const { can } = useAccess();
+  const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<InvoiceData | null>(null);
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -136,7 +138,7 @@ export default function InvoicesPage() {
   // Pengiraan Baki Mengikut Status
   const getDisplayBalanceDue = (inv: InvoiceData): number => {
     const status = (inv.status || "unpaid").toLowerCase();
-    if (status === "paid") return 0;
+    if (status === "paid" || status === "cancelled") return 0;
 
     if (inv.balance_due !== null && inv.balance_due !== undefined) {
       return Number(inv.balance_due);
@@ -189,6 +191,14 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
 
   return (
     <div className="p-6 space-y-6">
+      {message && (
+        <p
+          role="status"
+          className="bg-emerald-50 rounded-xl p-3 text-emerald-800 text-sm"
+        >
+          {message}
+        </p>
+      )}
       {/* Header Utama */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -235,6 +245,7 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
             <option value="paid">Paid</option>
             <option value="partial">Partial</option>
             <option value="overdue">Overdue</option>
+            <option value="cancelled">Dibatalkan</option>
           </select>
         </div>
       </div>
@@ -319,7 +330,9 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                             inv.status,
                           )}`}
                         >
-                          {inv.status || "unpaid"}
+                          {inv.status === "cancelled"
+                            ? "Dibatalkan"
+                            : inv.status || "unpaid"}
                         </span>
                       </td>
 
@@ -345,28 +358,39 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                                 Edit invois
                               </button>
                             )}
-                          <ShareDocument
-                            kind="invoice"
-                            id={String(inv.id)}
-                            phone={inv.customers?.customer_phone}
-                            message={(url) => invoiceMessage(inv, url)}
-                          />
-                          <ShareDocument
-                            kind="receipt"
-                            id={String(inv.id)}
-                            phone={inv.customers?.customer_phone}
-                          />
+                          {inv.status !== "cancelled" && (
+                            <>
+                              <ShareDocument
+                                kind="invoice"
+                                id={String(inv.id)}
+                                phone={inv.customers?.customer_phone}
+                                message={(url) => invoiceMessage(inv, url)}
+                              />
+                              <ShareDocument
+                                kind="receipt"
+                                id={String(inv.id)}
+                                phone={inv.customers?.customer_phone}
+                              />
 
-                          <button
-                            onClick={() => {
-                              setSelectedInvoice(inv);
-                              setIsStatusModalOpen(true);
+                              <button
+                                onClick={() => {
+                                  setSelectedInvoice(inv);
+                                  setIsStatusModalOpen(true);
+                                }}
+                                className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 rounded-lg transition cursor-pointer"
+                                title="Kemaskini Status Bayaran"
+                              >
+                                Bayaran
+                              </button>
+                            </>
+                          )}
+                          <InvoiceActions
+                            invoice={inv}
+                            done={(msg) => {
+                              setMessage(msg);
+                              void fetchInvoices();
                             }}
-                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 rounded-lg transition cursor-pointer"
-                            title="Kemaskini Status Bayaran"
-                          >
-                            Bayaran
-                          </button>
+                          />
                         </div>
                       </td>
                     </tr>

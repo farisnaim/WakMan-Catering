@@ -27,6 +27,7 @@ insert into auth.users(id,email,email_confirmed_at) values('00000000-0000-0000-0
  grant all on storage.objects to authenticated,anon;
  create policy other_bucket on storage.objects for all using(true) with check(true);`);
   await exec(sql("supabase/wm_home_media.sql"));
+  await exec(sql("supabase/wm_invoice_actions.sql"));
   await exec("set role anon");
   assert.equal(await one("select revision from wm_home_media"), 0);
   await assert.rejects(exec("update wm_home_media set revision=2"));
@@ -76,6 +77,15 @@ reset role;insert into auth.sessions values('11111111-1111-1111-1111-11111111111
     exec("select wm_pay('1','staff-refund',-100,'Cash','staff-test')"),
   );
   await assert.rejects(exec("select wm_share('invoice','1',false)"));
+  for (const a of ["cancel", "archive", "delete"])
+    await assert.rejects(
+      exec(
+        "select wm_invoice_action('2','" +
+          a +
+          "','test','INV','unpaid',100,'INV')",
+      ),
+      /forbidden/,
+    );
   await as(2);
   assert.equal(await one("select count(*) from customers"), 1);
   assert.equal(await one("select count(*) from invoices"), 1);
