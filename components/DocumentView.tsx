@@ -3,7 +3,10 @@ import Image from "next/image";
 import { useState } from "react";
 import s from "./DocumentView.module.css";
 
+import { Fragment } from "react";
 type Line = {
+  mode?: string;
+  members?: Line[];
   name?: string;
   item_name?: string;
   description?: string | null;
@@ -276,6 +279,44 @@ export default function DocumentView({
                       i.name ||
                       i.description ||
                       "Perkhidmatan katering";
+                    if (i.mode && Array.isArray(i.members))
+                      return (
+                        <Fragment key={k}>
+                          <tr className={s.section}>
+                            <td>
+                              <strong>{name}</strong>
+                              <p>
+                                {i.mode === "pax"
+                                  ? "Harga per pax"
+                                  : i.mode === "group"
+                                    ? "Harga tetap"
+                                    : "Jumlah item"}
+                              </p>
+                            </td>
+                            <td>{i.mode === "pax" ? qty + " pax" : "—"}</td>
+                            <td>
+                              {i.mode === "pax" ? money(Number(price)) : "—"}
+                            </td>
+                            <td>{money(Number(line ?? 0))}</td>
+                          </tr>
+                          {i.members.map((m, j) => (
+                            <tr key={j} className={s.member}>
+                              <td>{m.item_name}</td>
+                              <td>{i.mode === "pax" ? "—" : m.qty}</td>
+                              <td>
+                                {i.mode === "item"
+                                  ? money(Number(m.unit_price))
+                                  : "—"}
+                              </td>
+                              <td>
+                                {i.mode === "item"
+                                  ? money(Number(m.qty) * Number(m.unit_price))
+                                  : "Termasuk"}
+                              </td>
+                            </tr>
+                          ))}
+                        </Fragment>
+                      );
                     return (
                       <tr key={k}>
                         <td>

@@ -40,6 +40,7 @@ try {
   ]);
   await backend.db.exec(sql("supabase/wm_upgrade.sql"));
   await backend.db.exec(sql("supabase/wm_documents.sql"));
+  await backend.db.exec(sql("supabase/wm_item_sections.sql"));
   await backend.db.exec(sql("supabase/wm_staff.sql"));
   await backend.db.exec(sql("supabase/wm_invoice_edit.sql"));
   await backend.db

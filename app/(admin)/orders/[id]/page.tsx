@@ -1,4 +1,11 @@
 "use client";
+import ItemEditor from "@/components/admin/ItemEditor";
+import {
+  parseItems,
+  serializeItems,
+  itemError,
+  type Entry,
+} from "@/lib/itemization";
 import ServingType from "@/components/admin/ServingType";
 import { documentTotals } from "@/lib/business.mjs";
 import { useAccess } from "@/components/admin/Access";
@@ -8,13 +15,6 @@ import { useEffectEvent, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-
-interface QuotationItem {
-  id: string;
-  item_name: string;
-  qty: number | string;
-  unit_price: number | string;
-}
 
 export default function OrderDetailPage({
   params,
@@ -43,7 +43,7 @@ export default function OrderDetailPage({
   const [status, setStatus] = useState("pending");
 
   // State Itemize & Pricing
-  const [items, setItems] = useState<QuotationItem[]>([]);
+  const [items, setItems] = useState<Entry[]>([]);
   const [servingType, setServingType] = useState("");
   const [deliveryFee, setDeliveryFee] = useState("");
   const [depositPaid, setDepositPaid] = useState<number | string>(0);
@@ -91,39 +91,10 @@ export default function OrderDetailPage({
         fullOrder.items ||
         fullOrder.quotation_data?.items;
 
-      if (rawItems) {
-        let parsed = rawItems;
-        if (typeof rawItems === "string") {
-          try {
-            parsed = JSON.parse(rawItems);
-          } catch {
-            parsed = [];
-          }
-        }
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setItems(
-            parsed.map((it, idx: number) => ({
-              id: it.id || Date.now().toString() + idx,
-              item_name: it.item_name || it.name || it.description || "",
-              qty:
-                it.qty !== undefined && it.qty !== null && it.qty !== ""
-                  ? Number(it.qty)
-                  : "",
-              unit_price:
-                it.unit_price !== undefined &&
-                it.unit_price !== null &&
-                it.unit_price !== ""
-                  ? Number(it.unit_price)
-                  : 0,
-            })),
-          );
-        } else if (fullOrder.order_details) {
-          autoClassifyText(fullOrder.order_details);
-        }
-      } else if (fullOrder.order_details) {
+      const loaded = parseItems(rawItems);
+      if (loaded.length) setItems(loaded);
+      else if (fullOrder.order_details)
         autoClassifyText(fullOrder.order_details);
-      }
-
       setExpiry(fullOrder.quotation_data?.expiry ?? "");
       if (fullOrder.quotation_data?.notes) {
         setNotes(fullOrder.quotation_data.notes);
@@ -135,8 +106,7 @@ export default function OrderDetailPage({
 
   const autoClassifyText = (text: string) => {
     const lines = text.split("\n").filter((l) => l.trim().length > 0);
-    const autoItems: QuotationItem[] = lines.map((line, idx) => ({
-      id: Date.now().toString() + idx,
+    const autoItems: Entry[] = lines.map((line) => ({
       item_name: line.replace(/^[-*•]\s*/, "").trim(),
       qty: "",
       unit_price: 0,
@@ -146,50 +116,28 @@ export default function OrderDetailPage({
       setItems(autoItems);
     } else {
       setItems([
-        { id: "1", item_name: "Pakej Katering / Menu", qty: "", unit_price: 0 },
+        { item_name: "Pakej Katering / Menu", qty: "", unit_price: 0 },
       ]);
     }
   };
 
-  const addItem = () => {
-    setItems([
-      ...items,
-      { id: Date.now().toString(), item_name: "", qty: "", unit_price: 0 },
-    ]);
-  };
-
-  const updateItem = (
-    id: string,
-    field: keyof QuotationItem,
-    value: string | number,
-  ) => {
-    setItems(
-      items.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item,
-      ),
-    );
-  };
-
-  const removeItem = (id: string) => {
-    setItems(items.filter((item) => item.id !== id));
-  };
-
-  const { itemTotal, subtotal } = documentTotals(items, Number(deliveryFee));
+  const { itemTotal, subtotal } = documentTotals(
+    serializeItems(items),
+    Number(deliveryFee),
+  );
 
   const handleSaveQuotation = async () => {
     if (deliveryFee && !/^\d+(\.\d{1,2})?$/.test(deliveryFee))
       return alert(
         "Masukkan caj penghantaran positif atau sifar dengan maksimum dua tempat perpuluhan.",
       );
+    const issue = itemError(items);
+    if (issue) return alert(issue);
     setSaving(true);
     const totalCalc = subtotal;
 
     // Sediakan senarai item yang bersih untuk disimpan ke DB
-    const cleanedItems = items.map((it) => ({
-      ...it,
-      qty: it.qty === "" ? 0 : Number(it.qty),
-      unit_price: it.unit_price === "" ? 0 : Number(it.unit_price),
-    }));
+    const cleanedItems = serializeItems(items);
 
     const quotationPayload = {
       serving_type: servingType.trim() || null,
@@ -373,104 +321,7 @@ export default function OrderDetailPage({
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
             <ServingType value={servingType} onChange={setServingType} />
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Itemisasi & Penetapan Harga (Quotation)
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Kelaskan pesanan kepada item khusus dan letakkan sebut harga
-                  unit.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={addItem}
-                className="px-3 py-1.5 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition cursor-pointer"
-              >
-                + Tambah Item
-              </button>
-            </div>
-
-            {/* Senarai Item */}
-            <div className="space-y-3">
-              {items.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-3 border border-slate-200 rounded-xl"
-                >
-                  <div className="col-span-6 space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase block">
-                      Perincian Menu / Item #{index + 1}
-                    </label>
-                    <input
-                      type="text"
-                      value={item.item_name}
-                      onChange={(e) =>
-                        updateItem(item.id, "item_name", e.target.value)
-                      }
-                      placeholder="Nama menu / Servis"
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-blue-600"
-                    />
-                  </div>
-
-                  <div className="col-span-2 space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase block">
-                      Kuantiti
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="0"
-                      value={item.qty}
-                      onFocus={(e) => {
-                        if (e.target.value === "0") {
-                          updateItem(item.id, "qty", "");
-                        }
-                      }}
-                      onChange={(e) =>
-                        updateItem(item.id, "qty", e.target.value)
-                      }
-                      className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-center focus:outline-none focus:border-blue-600"
-                    />
-                  </div>
-
-                  <div className="col-span-3 space-y-1">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase block">
-                      Harga Unit (RM)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.10"
-                      placeholder="0.00"
-                      value={item.unit_price}
-                      onFocus={(e) => {
-                        if (
-                          e.target.value === "0" ||
-                          e.target.value === "0.00"
-                        ) {
-                          updateItem(item.id, "unit_price", "");
-                        }
-                      }}
-                      onChange={(e) =>
-                        updateItem(item.id, "unit_price", e.target.value)
-                      }
-                      className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono text-right focus:outline-none focus:border-blue-600"
-                    />
-                  </div>
-
-                  <div className="col-span-1 text-center pt-4">
-                    <button
-                      type="button"
-                      onClick={() => removeItem(item.id)}
-                      className="text-rose-500 hover:text-rose-700 font-bold text-sm cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
+            <ItemEditor items={items} onChange={setItems} />
             <div className="space-y-3 border-t border-slate-200 pt-4 text-sm text-slate-700">
               <p className="flex justify-between">
                 Jumlah item <strong>RM {itemTotal.toFixed(2)}</strong>

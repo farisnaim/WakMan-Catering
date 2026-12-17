@@ -360,3 +360,16 @@
     max-width: none;
   }
 }
+
+.sheet .section td {
+  background: #f1f5f9;
+  font-weight: 700;
+  border-top: 1px solid currentColor;
+}
+.sheet .member td:first-child {
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.sheet .section {
+  break-after: avoid;
+}

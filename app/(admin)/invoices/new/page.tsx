@@ -1,4 +1,11 @@
 "use client";
+import ItemEditor from "@/components/admin/ItemEditor";
+import {
+  parseItems,
+  serializeItems,
+  itemError,
+  type Entry,
+} from "@/lib/itemization";
 import ServingType from "@/components/admin/ServingType";
 import { documentTotals } from "@/lib/business.mjs";
 
@@ -12,16 +19,6 @@ interface Customer {
   customer_phone?: string;
   address1?: string;
   address2?: string;
-}
-
-interface InvoiceItem {
-  item_name?: string;
-  description?: string;
-  qty?: number;
-  quantity?: number;
-  unit_price?: number;
-  total_price?: number;
-  amount?: number;
 }
 
 interface Order {
@@ -72,8 +69,8 @@ export default function NewInvoicePage() {
   const [paymentTerms, setPaymentTerms] = useState<number>(14);
 
   // Items & Financials
-  const [items, setItems] = useState<InvoiceItem[]>([
-    { item_name: "", qty: 1, unit_price: 0 },
+  const [items, setItems] = useState<Entry[]>([
+    { item_name: "", qty: 1, unit_price: "" },
   ]);
   const [servingType, setServingType] = useState("");
   const [deliveryFee, setDeliveryFee] = useState<number>(0);
@@ -93,27 +90,6 @@ export default function NewInvoicePage() {
   const getCustPhone = (c?: Customer | null) => c?.customer_phone || "-";
 
   // Ekstrak barangan daripada JSONB
-  const parseOrderItems = (rawItems: unknown): InvoiceItem[] => {
-    if (!rawItems) return [];
-    let parsed = rawItems;
-    if (typeof rawItems === "string") {
-      try {
-        parsed = JSON.parse(rawItems);
-      } catch {
-        return [];
-      }
-    }
-    if (Array.isArray(parsed)) {
-      return parsed.map((it) => ({
-        item_name: it.item_name || it.description || "",
-        qty: Number(it.qty || it.quantity || 1),
-        unit_price: Number(it.unit_price || 0),
-        total_price: Number(it.total_price || it.amount || 0),
-      }));
-    }
-    return [];
-  };
-
   async function loadInitialData() {
     try {
       const [custRes, ordRes] = await Promise.all([
@@ -162,7 +138,7 @@ export default function NewInvoicePage() {
       setEventDate("");
       setServingType("");
       setDeliveryFee(0);
-      setItems([{ item_name: "", qty: 1, unit_price: 0 }]);
+      setItems([{ item_name: "", qty: 1, unit_price: "" }]);
       setDepositAmount(0);
       return;
     }
@@ -186,13 +162,13 @@ export default function NewInvoicePage() {
         order.serving_type ?? order.quotation_data?.serving_type ?? "",
       );
       setDeliveryFee(Number(order.quotation_data?.delivery_fee ?? 0));
-      const parsedItems = parseOrderItems(
+      const parsedItems = parseItems(
         order.items_data ?? order.quotation_data?.items,
       );
       setItems(
         parsedItems.length
           ? parsedItems
-          : [{ item_name: "", qty: 1, unit_price: 0 }],
+          : [{ item_name: "", qty: 1, unit_price: "" }],
       );
       setDepositAmount(Number(order.deposit_paid ?? order.deposit_amount ?? 0));
     }
@@ -204,31 +180,11 @@ export default function NewInvoicePage() {
     setIsDropdownOpen(false);
   };
 
-  const handleItemChange = (
-    index: number,
-    field: keyof InvoiceItem,
-    value: string | number,
-  ) => {
-    const newItems = [...items];
-    newItems[index] = { ...newItems[index], [field]: value };
-    setItems(newItems);
-  };
-
-  const addItem = () => {
-    setItems([...items, { item_name: "", qty: 1, unit_price: 0 }]);
-  };
-
-  const removeItem = (index: number) => {
-    if (items.length > 1) {
-      setItems(items.filter((_, i) => i !== index));
-    }
-  };
-
   const {
     itemTotal: subtotal,
     subtotal: totalAmount,
     balance: balanceDue,
-  } = documentTotals(items, deliveryFee, depositAmount);
+  } = documentTotals(serializeItems(items), deliveryFee, depositAmount);
 
   const filteredCustomers = customers.filter(
     (c) =>
@@ -243,16 +199,12 @@ export default function NewInvoicePage() {
       return;
     }
 
+    const issue = itemError(items);
+    if (issue) return alert(issue);
     setLoading(true);
 
     // Format items_data untuk disimpan ke lajur jsonb dalam jadual invoices
-    const formattedItemsData = items.map((item) => ({
-      item_name: item.item_name || "",
-      description: item.description || "",
-      quantity: Number(item.qty || 1),
-      unit_price: Number(item.unit_price || 0),
-      total_price: Number(item.qty || 1) * Number(item.unit_price || 0),
-    }));
+    const formattedItemsData = serializeItems(items);
 
     // Generate slug rawak untuk capaian invois awam
     const generatedSlug = `${invoiceNumber.toLowerCase()}-${crypto.randomUUID()}`;
@@ -291,9 +243,7 @@ export default function NewInvoicePage() {
 
   const activeOrder = orders.find((o) => String(o.id) === selectedOrderId);
   const extractedOrderItems = activeOrder
-    ? parseOrderItems(
-        activeOrder.items_data ?? activeOrder.quotation_data?.items,
-      )
+    ? parseItems(activeOrder.items_data ?? activeOrder.quotation_data?.items)
     : [];
 
   useEffect(() => {
@@ -380,7 +330,7 @@ export default function NewInvoicePage() {
                   </span>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                     {extractedOrderItems.length > 0 ? (
-                      extractedOrderItems.map((it, idx) => (
+                      serializeItems(extractedOrderItems).map((it, idx) => (
                         <div
                           key={idx}
                           className="flex justify-between items-center text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100"
@@ -590,73 +540,7 @@ export default function NewInvoicePage() {
               </div>
             </div>
 
-            <div className="space-y-3 pt-2 border-t border-slate-100">
-              <label className="block text-xs font-bold text-slate-700">
-                Senarai Barangan / Perkhidmatan Invois
-              </label>
-
-              {items.map((item, index) => (
-                <div key={index} className="flex gap-2 items-center">
-                  <input
-                    type="text"
-                    placeholder="Nama Perkhidmatan / Menu"
-                    value={item.item_name || ""}
-                    onChange={(e) =>
-                      handleItemChange(index, "item_name", e.target.value)
-                    }
-                    required
-                    className="flex-1 text-xs px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Kuantiti"
-                    value={item.qty || 1}
-                    onChange={(e) =>
-                      handleItemChange(index, "qty", Number(e.target.value))
-                    }
-                    required
-                    className="w-20 text-xs px-3 py-2 border border-slate-200 rounded-xl text-center focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Harga Unit (RM)"
-                    value={item.unit_price || 0}
-                    onChange={(e) =>
-                      handleItemChange(
-                        index,
-                        "unit_price",
-                        Number(e.target.value),
-                      )
-                    }
-                    required
-                    className="w-28 text-xs px-3 py-2 border border-slate-200 rounded-xl text-right focus:ring-2 focus:ring-blue-500 outline-none"
-                  />
-                  <span className="w-24 text-right text-xs font-mono font-bold text-slate-700">
-                    RM {((item.qty || 0) * (item.unit_price || 0)).toFixed(2)}
-                  </span>
-                  {items.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeItem(index)}
-                      className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl text-xs transition cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={addItem}
-                className="mt-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
-              >
-                + Tambah Barangan
-              </button>
-            </div>
-
+            <ItemEditor items={items} onChange={setItems} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
               <div>
                 <label
