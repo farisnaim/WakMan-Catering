@@ -91,6 +91,17 @@ export default function AdminNavbar() {
 
           {can("notifications.view") && <NotificationBell />}
 
+          {can("invoices.view") && (
+            <Link
+              href="https://quotation-maker.wakman.app/"
+              aria-label="Buat Sebut Harga Awal"
+              title="Quote"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-lg transition hover:border-amber-400 hover:bg-slate-700"
+            >
+              📃
+            </Link>
+          )}
+
           {/* Indikator Status & Profil */}
           <div className="hidden sm:flex items-center gap-3">
             <div className="hidden md:flex items-center gap-2 bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-full">
