@@ -342,9 +342,9 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                             href={`/inv/${inv.slug || inv.id}`}
                             target="_blank"
                             className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] rounded-lg transition"
-                            title="Lihat Invois Penuh"
+                            title="Lihat Invois"
                           >
-                            👁️ Lihat
+                            👁️
                           </Link>
 
                           {can("invoices.edit") &&
@@ -355,7 +355,7 @@ _*WakMan, sedap bagitahu kawan, tak sedap bagitahu kami.🤙*_
                                 onClick={() => setEditing(inv)}
                                 className="rounded-lg bg-blue-700 px-3 py-1.5 font-bold text-xs text-white hover:bg-blue-800"
                               >
-                                Edit invois
+                                ✏️Edit
                               </button>
                             )}
                           {inv.status !== "cancelled" && (
