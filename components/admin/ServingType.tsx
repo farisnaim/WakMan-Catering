@@ -11,7 +11,7 @@ export default function ServingType({
         htmlFor="servingType"
         className="block text-xs font-bold text-slate-700 mb-1"
       >
-        Jenis Hidangan
+        MAJLIS | PROGRAM
       </label>
       <input
         id="servingType"
