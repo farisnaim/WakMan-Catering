@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import s from "./DocumentView.module.css";
+import { documentFilename } from "@/lib/documentFilename";
 
 import { Fragment } from "react";
 type Line = {
@@ -79,6 +80,62 @@ export default function DocumentView({
   action?: React.ReactNode;
 }) {
   const [copy, setCopy] = useState("Salin No. Akaun");
+  const [prepared, setPrepared] = useState<{
+    doc: DocumentData;
+    file?: File;
+    error?: string;
+  } | null>(null);
+  const pdf = prepared?.doc === doc ? prepared.file : undefined;
+  const pdfError = prepared?.doc === doc ? prepared.error : undefined;
+  useEffect(() => {
+    const controller = new AbortController();
+    async function prepare() {
+      try {
+        const response = await fetch(`/api/documents/${doc.kind}/pdf`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(doc),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("PDF");
+        const blob = await response.blob();
+        const name = documentFilename(doc.name, doc.number);
+        if (!controller.signal.aborted)
+          setPrepared({
+            doc,
+            file: new File([blob], name, { type: "application/pdf" }),
+          });
+      } catch {
+        if (!controller.signal.aborted)
+          setPrepared({
+            doc,
+            error:
+              "PDF tidak dapat dijana. Muat semula halaman untuk mencuba lagi.",
+          });
+      }
+    }
+    void prepare();
+    return () => controller.abort();
+  }, [doc]);
+  function savePdf() {
+    if (!pdf) return;
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = pdf.name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function sharePdf() {
+    if (!pdf) return;
+    if (navigator.canShare?.({ files: [pdf] })) {
+      try {
+        await navigator.share({ files: [pdf] });
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError")) savePdf();
+      }
+    } else savePdf();
+  }
   const receipt = doc.kind === "receipt",
     quote = doc.kind === "quote",
     invoice = doc.kind === "invoice";
@@ -142,9 +199,13 @@ export default function DocumentView({
                 {copy}
               </button>
             )}
-            <button className={s.print} onClick={() => window.print()}>
-              Cetak / Simpan PDF
+            <button className={s.print} onClick={savePdf} disabled={!pdf}>
+              Simpan PDF
             </button>
+            <button className={s.print} onClick={sharePdf} disabled={!pdf}>
+              Kongsi PDF
+            </button>
+            {pdfError && <span role="status">{pdfError}</span>}
           </div>
         </div>
         <article className={s.sheet}>
@@ -176,7 +237,7 @@ export default function DocumentView({
           <section className={s.recipient}>
             <div>
               <small>{receipt ? "Diterima daripada" : title + " kepada"}</small>
-              <h3>{doc.name || "Pelanggan"}</h3>
+              <h3>{doc.name || "Yang DiHormati"}</h3>
               <p>{doc.address}</p>
               <p>{doc.phone}</p>
             </div>
