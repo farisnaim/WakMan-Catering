@@ -34,7 +34,7 @@ const business = {
       alternateName: "Wakman Catering",
       url: siteOrigin + "/",
       logo: siteOrigin + "/icon.png",
-      telephone: "+60199147010",
+      telephone: "+601158681035",
       email: "wakmancatering@gmail.com",
     },
     {
@@ -116,7 +116,7 @@ export default async function Home() {
             </Link>
             <a
               className="border border-slate-600 rounded-xl p-3 font-semibold"
-              href="https://wa.me/60199147010"
+              href="https://wa.me/601158681035"
             >
               WhatsApp kami
             </a>

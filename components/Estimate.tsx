@@ -91,7 +91,7 @@ export default function Estimate({
         <a
           className="underline"
           href={
-            "https://wa.me/60199147010?text=" +
+            "https://wa.me/601158681035?text=" +
             encodeURIComponent(message + " · Rujukan " + ref)
           }
         >
@@ -196,7 +196,7 @@ export default function Estimate({
               <a
                 className="underline"
                 href={
-                  "https://wa.me/60199147010?text=" +
+                  "https://wa.me/601158681035?text=" +
                   encodeURIComponent(message)
                 }
               >

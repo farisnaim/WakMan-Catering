@@ -22,7 +22,7 @@ export default function WaiterApplicationPage() {
     shirt_size: "M",
   });
 
-  const adminPhone = "60199147010";
+  const adminPhone = "601158681035";
   const whatsappMsg = encodeURIComponent(
     "Assalamualaikum Admin Wak Man catering, saya dah isi borang untuk pramusaji / penanggah. Saya berminat untuk join Team Wak Man",
   );

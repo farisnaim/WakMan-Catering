@@ -95,7 +95,7 @@ Anda boleh menekan pautan di atas untuk melihat maklumat terperinci serta memuat
 
 Terima kasih! 🙏🏼
 
-Sebarang persoalan boleh hubungi kami di talian : 019 914 7010`;
+Sebarang persoalan boleh hubungi kami di talian : 011 5868 1035`;
 
     return message;
   };

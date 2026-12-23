@@ -29,7 +29,7 @@ export default function MenuPage() {
     alt: string;
   } | null>(null);
 
-  const whatsappNumber = "60199147010";
+  const whatsappNumber = "601158681035";
 
   useEffect(() => {
     if (!selectedImage) return;

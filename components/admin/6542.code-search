@@ -1,0 +1,14 @@
+# Query: 6542
+# ContextLines: 1
+
+2 results - 2 files
+
+components\DocumentView.tsx:
+  225                <p>No. SSM 202103208150 (CT0091538-M)</p>
+  226:               <p>Faris 019 914 7010 · WakMan 011 5868 1035</p>
+  227              </div>
+
+lib\documentPdf.ts:
+  122    text("No. SSM 202103208150 (CT0091538-M)", 112, 72, 8, false, muted);
+  123:   text("Faris 019 914 7010 | WakMan 011 5868 1035", 112, 84, 8, false, muted);
+  124    text(title, 557, 38, 17, true, accent, true);

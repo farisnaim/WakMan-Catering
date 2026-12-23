@@ -20,7 +20,7 @@ export default function Navbar() {
   }, [mobileMenuOpen]);
   const pathname = usePathname();
 
-  const whatsappNumber = "60199147010";
+  const whatsappNumber = "601158681035";
   const defaultGreeting = encodeURIComponent(
     "Assalamualaikum Wakman Catering, saya berminat untuk bertanyakan maklumat berkaitan pakej tempahan catering.",
   );

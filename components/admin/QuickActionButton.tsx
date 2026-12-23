@@ -37,7 +37,7 @@ export default function QuickActionButton() {
           )}
 
           <a
-            href="https://wa.me/"
+            href="https://web.whatsapp.com/"
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setIsOpen(false)}

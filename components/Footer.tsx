@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default function Footer() {
-  const whatsappNumber = "60199147010";
+  const whatsappNumber = "601158681035";
   const defaultGreeting = encodeURIComponent(
     "Assalammualaikum Wakman Catering, saya berminat untuk bertanyakan maklumat berkaitan pakej tempahan catering.",
   );
@@ -99,7 +99,7 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600/10 border border-emerald-500/20 text-emerald-400 rounded-xl hover:bg-emerald-600 hover:text-white transition font-medium"
               >
-                <span>💬</span> 019-9147010
+                <span>💬</span> 011-5868 1035
               </a>
               <a
                 href={mailtoUrl}

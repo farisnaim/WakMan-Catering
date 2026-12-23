@@ -331,7 +331,7 @@ export default function Portal() {
             </p>
             <a
               className="inline-block underline"
-              href="https://wa.me/60199147010"
+              href="https://wa.me/601158681035"
             >
               Minta pautan melalui WhatsApp
             </a>

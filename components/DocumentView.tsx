@@ -223,7 +223,7 @@ export default function DocumentView({
                 Perkhidmatan Catering &amp; Tempahan Makanan Secara Korporat
               </p>
               <p>No. SSM 202103208150 (CT0091538-M)</p>
-              <p>Admin 019 914 7010 · WakMan 019 645 6542</p>
+              <p>Faris 019 914 7010 · WakMan 011 5868 1035</p>
             </div>
             <div className={s.title}>
               <h1>{title}</h1>

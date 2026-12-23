@@ -248,7 +248,7 @@ export default function NewOrderPage() {
               <input
                 type="tel"
                 required
-                placeholder="Contoh: 0199147010"
+                placeholder="Contoh: 01158681035"
                 value={customerPhone}
                 onChange={handlePhoneChange}
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-blue-600 bg-slate-50/30"
