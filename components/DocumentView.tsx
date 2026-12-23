@@ -229,7 +229,7 @@ export default function DocumentView({
                 )}
                 {doc.servingType && (
                   <div>
-                    <small>Jenis hidangan</small>
+                    <small>Majlis | Program</small>
                     <strong>{doc.servingType}</strong>
                   </div>
                 )}

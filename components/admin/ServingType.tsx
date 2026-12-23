@@ -19,7 +19,7 @@ export default function ServingType({
         maxLength={120}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Pilih atau taip jenis hidangan"
+        placeholder="Pilih atau taip majlis | program"
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
       />
       <datalist id="servingTypes">
