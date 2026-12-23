@@ -74,9 +74,31 @@ export async function makeDocumentPdf(doc: DocumentData): Promise<Uint8Array<Arr
     if (right) x -= width(str, size);
     commands += "BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + color + " rg 1 0 0 1 " + x.toFixed(2) + " " + (842 - top - size).toFixed(2) + " Tm (" + escape(str) + ") Tj ET\n";
   }
-  function box(x: number, top: number, w: number, h: number, fill: string, stroke?: string) {
-    commands += fill + " rg " + (stroke ? stroke + " RG 0.7 w " : "") +
-      [x, 842 - top - h, w, h].join(" ") + " re " + (stroke ? "B" : "f") + "\n";
+  function box(
+    x: number, top: number, w: number, h: number, fill: string,
+    stroke?: string, radius = 0, topOnly = false,
+  ) {
+    const bottom = 842 - top - h;
+    const upper = bottom + h;
+    const r = Math.min(radius, w / 2, h / 2);
+    commands += fill + " rg " + (stroke ? stroke + " RG 0.7 w " : "");
+    if (!r) {
+      commands += [x, bottom, w, h].join(" ") + " re ";
+    } else {
+      const b = topOnly ? 0 : r;
+      const k = 0.5522847498;
+      const point = (a: number, c: number) => a.toFixed(2) + " " + c.toFixed(2);
+      commands += point(x + b, bottom) + " m " +
+        point(x + w - b, bottom) + " l " +
+        point(x + w - b + k * b, bottom) + " " + point(x + w, bottom + b - k * b) + " " + point(x + w, bottom + b) + " c " +
+        point(x + w, upper - r) + " l " +
+        point(x + w, upper - r + k * r) + " " + point(x + w - r + k * r, upper) + " " + point(x + w - r, upper) + " c " +
+        point(x + r, upper) + " l " +
+        point(x + r - k * r, upper) + " " + point(x, upper - r + k * r) + " " + point(x, upper - r) + " c " +
+        point(x, bottom + b) + " l " +
+        point(x, bottom + b - k * b) + " " + point(x + b - k * b, bottom) + " " + point(x + b, bottom) + " c h ";
+    }
+    commands += (stroke ? "B" : "f") + "\n";
   }
   function rule(top: number, color = border) { box(38, top, 519, 1, color); }
   function wrapped(value: unknown, x: number, top: number, max: number, size = 10, bold = false, color = ink) {
@@ -117,7 +139,7 @@ export async function makeDocumentPdf(doc: DocumentData): Promise<Uint8Array<Arr
   const leftHeight = recipient.reduce((sum, v, i) => sum + wrap(v, i === 0 ? 12 : 10, 240).length * (i === 0 ? 16 : 14), 0);
   const rightHeight = dates.reduce((sum, entry) => sum + wrap(entry[0] + ": " + entry[1], 9, 220).length * 13, 0);
   const cardHeight = 30 + Math.max(leftHeight, rightHeight);
-  box(38, y, 519, cardHeight, pale, border);
+  box(38, y, 519, cardHeight, pale, border, 10);
   text(doc.kind === "receipt" ? "DITERIMA DARIPADA" : "PELANGGAN", 50, y + 8, 8, true, muted);
   let left = y + 23;
   recipient.forEach((v, i) => { left += wrapped(v, 50, left, 240, i === 0 ? 12 : 10, i === 0, i === 0 ? ink : muted); });
@@ -132,7 +154,7 @@ export async function makeDocumentPdf(doc: DocumentData): Promise<Uint8Array<Arr
   if (event.length) {
     const h = 30 + event.reduce((sum, entry) => sum + wrap(entry[0] + ": " + entry[1], 10, 490).length * 14, 0);
     space(h);
-    box(38, y, 519, h, "0.96 0.98 1", "0.80 0.87 0.98");
+    box(38, y, 519, h, "0.96 0.98 1", "0.80 0.87 0.98", 10);
     text("Maklumat Majlis & Penghantaran", 50, y + 8, 11, true, blue);
     let rowY = y + 24;
     event.forEach((entry) => { rowY += wrapped(entry[0] + ": " + entry[1], 50, rowY, 490); });
@@ -140,7 +162,7 @@ export async function makeDocumentPdf(doc: DocumentData): Promise<Uint8Array<Arr
   }
   const receipt = doc.kind === "receipt";
   function tableHeader() {
-    box(38, y, 519, 24, ink);
+    box(38, y, 519, 24, ink, undefined, 6, true);
     text(receipt ? "Rujukan transaksi" : "Butiran hidangan", 48, y + 6, 9, true, "1 1 1");
     text(receipt ? "Tarikh" : "Kuantiti", 349, y + 6, 9, true, "1 1 1", true);
     text(receipt ? "Kaedah" : "Harga seunit", 445, y + 6, 9, true, "1 1 1", true);
@@ -198,12 +220,12 @@ export async function makeDocumentPdf(doc: DocumentData): Promise<Uint8Array<Arr
   const summaryHeight = Math.max(totals.length * 24 + 10, bankHeight);
   space(summaryHeight + 14);
   if (showBank) {
-    box(38, y, 230, bankHeight, pale, border);
+    box(38, y, 230, bankHeight, pale, border, 10);
     text("Butiran Pembayaran Bank", 48, y + 7, 10, true, blue);
     let bankY = y + 23;
     for (const line of bankLines) bankY += wrapped(line, 48, bankY, 215, 9, false, muted);
   }
-  box(280, y, 277, totals.length * 24 + 10, pale, border);
+  box(280, y, 277, totals.length * 24 + 10, pale, border, 10);
   totals.forEach(([label, amount], i) => {
     const last = i === totals.length - 1;
     text(label, 290, y + 6 + i * 24, 9, last);
