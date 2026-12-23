@@ -8,6 +8,12 @@ export const metadata: Metadata = {
     default: "Wak Man Catering | Katering Majlis & Kenduri",
     template: "%s · Wak Man Catering",
   },
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "WakMan",
+    statusBarStyle: "default",
+  },
   openGraph: {
     siteName: "Wak Man Catering",
     locale: "ms_MY",
